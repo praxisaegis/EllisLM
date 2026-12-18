@@ -452,6 +452,7 @@ button:disabled{cursor:default}
 #comp{padding-bottom:14px}
 .readout{padding:8px 1px 0}
 #gpuRead,#tps{font:11px var(--mono);color:var(--faint)}
+.ci.sub{padding-left:26px}.ci.fold .n{font:11px var(--mono);color:var(--faint);margin-left:auto}.ci.fold .tag{color:var(--dim)}.ci.fold:not(.open) .tag{opacity:.8}
 .opts .sw{font-size:12px;gap:6px;margin-left:12px}
 .opts .sw i{height:11px;width:20px}
 .opts .sw i:after{height:7px;width:7px}
@@ -937,14 +938,26 @@ async function loadChats(){
   const list=await fetch('/api/chats').then(r=>r.json()).catch(()=>[]);
   const box=$('#chats');box.innerHTML='';
   if(!list.length){box.append(el('div','empty-side','No chats yet'));return}
-  for(const c of list){
-    const r=el('div','ci'+(S.chat&&S.chat.id===c.id?' on':''));
+  const row=(c,sub)=>{
+    const r=el('div','ci'+(sub?' sub':'')+(S.chat&&S.chat.id===c.id?' on':''));
     r.innerHTML=`<span class="tag ${c.mode}">${c.mode.toUpperCase()}</span><span class="t">${esc(c.title)}</span><button class="x" title="Delete">✕</button>`;
     r.onclick=()=>{openChat(c.id);hideDrawer()};navigable(r);
     const tag=r.querySelector('.tag');tag.title=c.mode.toUpperCase();
-    tag.setAttribute('aria-label',tag.title);tag.innerHTML=c.mode==='pc'?'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13H3zM12 17v4m-4 0h8"/></svg>':'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zm0 10 9-5m-9 5L3 7m9 5v10"/></svg>';
+    tag.setAttribute('aria-label',tag.title);tag.innerHTML=c.mode==='pc'?'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13H3zM12 17v4m-4 0h8"/></svg>':'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>';
     r.querySelector('.x').onclick=async e=>{e.stopPropagation();if(!confirm('Delete this chat?'))return;await post('/api/delete',{chat_id:c.id});if(S.chat&&S.chat.id===c.id)newChat();loadChats()};
-    box.append(r);
+    return r;
+  };
+  const done=new Set();
+  for(const c of list){
+    if(!c.folder){box.append(row(c,false));continue}
+    if(done.has(c.folder.id))continue;done.add(c.folder.id);
+    const kids=list.filter(x=>x.folder&&x.folder.id===c.folder.id).sort((a,b)=>(a.part||0)-(b.part||0));
+    const open=!!kids.find(k=>S.chat&&S.chat.id===k.id)||store.get('fold:'+c.folder.id,false);
+    const h=el('div','ci fold'+(open?' open':''));
+    h.innerHTML=`<span class="tag"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg></span><span class="t">${esc(c.folder.name)}</span><span class="n">${kids.length}</span>`;
+    h.onclick=()=>{store.set('fold:'+c.folder.id,!open);loadChats()};navigable(h);
+    box.append(h);
+    if(open)kids.forEach(k=>box.append(row(k,true)));
   }
 }
 async function openChat(id){

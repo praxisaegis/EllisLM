@@ -651,7 +651,7 @@ def list_chats():
                 with open(os.path.join(CHATS, fn), encoding="utf-8") as f:
                     c = json.load(f)
                 out.append({"id": c["id"], "title": c.get("title", "Chat"), "mode": c.get("mode", "pc"),
-                            "updated": c.get("updated", 0)})
+                            "updated": c.get("updated", 0), "folder": c.get("folder"), "part": c.get("part", 0)})
             except Exception:
                 pass
     return sorted(out, key=lambda c: -c["updated"])

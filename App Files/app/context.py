@@ -10,6 +10,8 @@ KEEP_SHARE = 0.45     # ...as long as they fit in this share of the window
 ASK_AGAIN = 95        # after "No", ask again here
 HARD_LIMIT = 97       # mid-turn: compact by itself instead of letting Ollama silently drop the oldest messages
 IMAGE_TOKENS = 1000   # rough cost of one image
+RECOMMEND_AFTER = 3   # after this many summaries, strongly suggest a new chat (filed in a folder with this one)
+STRONG_AFTER = 5
 TRIM_OVER = 600       # tool output from an earlier turn longer than this is shortened for the model (the chat keeps it all)
 TRIM_KEEP = 300
 
@@ -66,11 +68,45 @@ class Context:
         rest = msgs[min(c["upto"], len(msgs)):]
         return ([{"role": "user", "content": c["carry"]}] if c.get("carry") else []) + rest
 
+    STOP = set("about after again also because been before being between could does doing from have here into just like make more most much need only other over really should some than that their them then there these they this very want what when where which while will with would your you the and for are but not can was were has had how our out all any its it's i'm dont don't".split())
+
+    def _words(self, text):
+        return {w for w in re.findall(r"[a-z0-9_\\./-]{4,}", (text or "").lower()) if w not in self.STOP}
+
+    def recall(self, chat):
+        """Keyword search (no AI) over the messages that were summarized away. Pulls the best few back in when the
+        newest message is clearly about something said earlier, so a summary doesn't lose the detail."""
+        c = chat.get("compact")
+        if not c:
+            return ""
+        msgs = chat["messages"]
+        last = next((m for m in reversed(msgs) if m.get("role") == "user" and not m.get("auto")), None)
+        q = self._words(last.get("content") if last else "")
+        if len(q) < 2:
+            return ""
+        old = [m for m in msgs[:min(c["upto"], len(msgs))] if m.get("role") in ("user", "assistant", "tool") and len(m.get("content") or "") > 40]
+        sets = [self._words((m.get("content") or "")[:3000]) for m in old]
+        df = {}
+        for st in sets:
+            for w in st & q:
+                df[w] = df.get(w, 0) + 1
+        scored = []
+        for m, st in zip(old, sets):
+            hit = st & q
+            if len(hit) >= 2:
+                scored.append((sum(1 / (1 + df[w]) for w in hit), m))
+        scored.sort(key=lambda x: -x[0])
+        out = []
+        for _, m in scored[:3]:
+            t = (m.get("content") or "").strip().replace("\n", " ")
+            out.append(f"- [{m['role']}] " + (t if len(t) <= 600 else t[:600] + "..."))
+        return ("\n\nRECALLED FROM EARLIER IN THIS CHAT (older messages that were summarized; use only if relevant):\n" + "\n".join(out)) if out else ""
+
     def system_text(self, chat, base):
         c = chat.get("compact")
         if not c:
             return base
-        return base + "\n\nEARLIER IN THIS CHAT (summary of older messages that were compacted):\n" + c["summary"]
+        return base + "\n\nEARLIER IN THIS CHAT (summary of older messages that were compacted):\n" + c["summary"] + self.recall(chat)
 
     def view(self, chat):
         """What the model is actually sent: the live messages, with big tool results and screenshots from earlier turns shrunk.
@@ -134,7 +170,11 @@ class Context:
 
     def status(self, chat):
         u = self.usage(chat)
-        u["ask"] = u["pct"] >= self.ask_at(chat)
+        n = int(chat.get("compactions", 0))
+        u["compactions"] = n
+        u["ask"] = n >= RECOMMEND_AFTER and u["pct"] >= 60
+        u["strong"] = n >= STRONG_AFTER
+        u["folder"] = chat.get("folder")
         u["running"] = chat["id"] in self.running
         u["compact"] = {"upto": chat["compact"]["upto"]} if chat.get("compact") else None
         for k in ("cont_prev", "cont_next"):
@@ -247,6 +287,7 @@ class Context:
             raise ValueError("There's nothing older left to compact. A new chat or a bigger context window is the way to go.")
         summary = self.digest(chat, chat["messages"][low:cut], SUMMARY_TASK, emit)
         chat["compact"] = {"summary": summary, "upto": cut, "carry": carry, "at": time.time()}
+        chat["compactions"] = int(chat.get("compactions", 0)) + 1
         chat.pop("ctx", None)            # the old measurement no longer applies
         self.srv.save_chat(chat)
         return self.status(chat)
@@ -255,12 +296,12 @@ class Context:
         """Inside a turn: never let the prompt overflow. Chats driven through /api/external have nobody to ask, so they compact at 95%."""
         model = chat.get("model")
         pct = self.usage(chat, self.est(base_text, model) + self.est(tools, model))["pct"]
-        if pct < (ASK_AGAIN if chat.get("external") else HARD_LIMIT):
+        if pct < (ASK_AGAIN if chat.get("external") else int(self.srv.CFG.get("ctx_ask_pct", 80))):
             return
         low = (chat.get("compact") or {}).get("upto", 0)
         if self._cut(chat)[0] - low < 2:
             return
-        emit({"type": "thinking", "text": "[context full: summarizing older messages]\n"})
+        emit({"type": "thinking", "text": "[making room: summarizing older messages]\n"})
         try:
             self.compact(chat, lambda ev: None)
         except InterruptedError:
@@ -277,6 +318,21 @@ class Context:
                 if f.get("name") in ("write_file", "edit_file") and isinstance(a, dict) and a.get("path") and a["path"] not in out:
                     out.append(a["path"])
         return out[-40:]
+
+    def _folder_name(self, chat, handoff, emit):
+        """A short name for the folder that will hold this chat and its continuations."""
+        first = next((m["content"] for m in chat["messages"] if m.get("role") == "user" and not m.get("auto") and (m.get("content") or "").strip()), "")
+        try:
+            t = self._ask(chat, "Name this project in 2 to 4 words, title case, no quotes, no punctuation. Reply with the name only.",
+                          "First request:\n" + first[:600] + "\n\nWhere it stands:\n" + handoff[:1500], lambda ev: None)
+            t = re.sub(r"[^\w \-]", "", t.splitlines()[0]).strip()[:40]
+            if t:
+                return t
+        except InterruptedError:
+            raise
+        except Exception:
+            pass
+        return re.sub(r"^\d+ - ", "", chat.get("title", "Chat")).strip()[:40] or "Chat"
 
     def handoff(self, chat, emit):
         s, msgs = self.srv, chat["messages"]
@@ -296,9 +352,13 @@ class Context:
         tools = chat.get("tools")
         if tools == "all":
             tools = [g["id"] for g in s.TOOL_GROUPS]
-        base = re.sub(r" \(part \d+\)$", "", chat.get("title", "Chat"))
+        folder = chat.get("folder")
+        if not folder:                           # first move: open a folder, name it, and number this chat 1
+            folder = {"id": uuid.uuid4().hex[:12], "name": self._folder_name(chat, text, emit)}
+            chat["folder"], chat["part"] = folder, 1
+            chat["title"] = f"1 - {folder['name']}"
         part = int(chat.get("part", 1)) + 1
-        new = {"id": uuid.uuid4().hex, "title": f"{base[:50]} (part {part})", "part": part, "mode": chat.get("mode", "pc"), "model": chat["model"],
+        new = {"id": uuid.uuid4().hex, "title": f"{part} - {folder['name']}", "part": part, "folder": folder, "mode": chat.get("mode", "pc"), "model": chat["model"],
                "preset": chat.get("preset", "Default"), "created": time.time(), "messages": [], "handoff_text": body,
                "cont_prev": {"id": chat["id"], "title": chat.get("title", "Chat")}}
         if tools is not None:

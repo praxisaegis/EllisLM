@@ -52,13 +52,16 @@
       if (users[before]) users[before].before(note); else box.append(note);
     }
   }
+  const dismissed = {};
   function banner(u) {
     q('.ctx-note')?.remove();
-    if (!u.ask || u.running || S.busy || working) return;
-    const n = mk('div', 'ctx-note'); n.append(mk('span', null, 'This chat is almost full. Move to a new chat?'));
-    const yes = mk('button', 'yes', 'Yes'), no = mk('button', null, 'No');
-    yes.title = 'The model writes a handoff and continues in a new chat'; no.title = 'Summarize older messages and stay here';
-    yes.onclick = () => act('handoff', n); no.onclick = () => act('compact', n);
+    if (!u.ask || u.running || S.busy || working || dismissed[id() + ':' + u.compactions]) return;
+    const n = mk('div', 'ctx-note');
+    n.append(mk('span', null, 'This chat has been summarized ' + u.compactions + ' times, so details are slipping. ' +
+      (u.strong ? 'I strongly recommend' : 'I recommend') + ' moving to a new chat. It will be filed in a folder with this one.'));
+    const yes = mk('button', 'yes', 'Move to new chat'), no = mk('button', null, 'Keep going');
+    yes.title = 'The model writes a handoff and continues in a new chat in the same folder'; no.title = 'Stay here';
+    yes.onclick = () => act('handoff', n); no.onclick = () => { dismissed[id() + ':' + u.compactions] = 1; n.remove(); };
     n.append(yes, no); q('#msgs').append(n); toBottom(true);
   }
   async function act(what, n) {
@@ -118,7 +121,7 @@
   /* ---------------- settings slider ---------------- */
   const row = q('#sCtx') && q('#sCtx').closest('.row');
   if (row) {
-    const r = mk('div', 'row'), l = mk('label', null, 'Offer a new chat at'); l.htmlFor = 'sAsk';
+    const r = mk('div', 'row'), l = mk('label', null, 'Summarize older messages at'); l.htmlFor = 'sAsk';
     const w = mk('div'), s = mk('input'), out = mk('span'); w.style.cssText = 'display:flex;align-items:center;gap:10px';
     Object.assign(s, { type: 'range', id: 'sAsk', min: 50, max: 95, step: 5, value: 80 });
     const show = () => { out.textContent = s.value + '% full'; };
