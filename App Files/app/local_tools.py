@@ -134,12 +134,13 @@ def speech(action,sid,pcm):
         return {"partial":json.loads(rec.PartialResult()).get("partial","")}
 
 def choose_files(window):
-    import webview,winreg
+    import webview
     directory=os.path.expanduser("~/Downloads")
     try:
+        import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
             directory=os.path.expandvars(winreg.QueryValueEx(k,"{374DE290-123F-4565-9164-39C4925E467B}")[0])
-    except OSError:
+    except (ImportError, OSError):
         pass
     selection=window.create_file_dialog(webview.FileDialog.OPEN,directory=directory,allow_multiple=True)
     result=[]

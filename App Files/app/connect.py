@@ -17,7 +17,8 @@ TOOLS = [
        "the app fills them in and you never see the value. Good for Discord bots, GitHub, any REST API.",
        {"method": S, "url": S, "headers": {"type": "object"}, "body": {"description": "JSON object or text"}}, ["method", "url"]),
     _t("run_with_secrets", "Run a command with secrets as environment variables (only secrets the user allowed for commands). "
-       "where: 'vm' (default) or 'pc'. Example: run a Discord bot script that reads os.environ['DISCORD_BOT'].",
+       + ("Use where='pc' on this computer." if os.name == "posix" else
+        "where: 'vm' (default) or 'pc'. Example: run a Discord bot script that reads os.environ['DISCORD_BOT']."),
        {"command": S, "secrets": {"type": "array", "items": S}, "where": S}, ["command", "secrets"]),
     _t("gmail_search", "Search the user's Gmail (Gmail search syntax, e.g. 'from:boss is:unread newer_than:7d'). Returns id, from, subject, date, snippet.",
        {"query": S, "max": {"type": "integer"}}, ["query"]),
@@ -33,7 +34,7 @@ TOOLS = [
        {"sheet": S, "range": S, "values": {"type": "array", "items": {"type": "array", "items": {}}}}, ["sheet", "range", "values"]),
     _t("schedule_task", "Schedule a task for you to run later on your own. when: 'every 30m', 'every 2h', 'daily 08:00', "
        "'weekdays 09:15', 'mon,thu 18:00', or 'once 2026-12-24 10:00'. prompt = full instructions for that future run.",
-       {"name": S, "prompt": S, "when": S, "mode": {"type": "string", "description": "pc or vm (default pc)"}}, ["name", "prompt", "when"]),
+       {"name": S, "prompt": S, "when": S, "mode": {"type": "string", "description": "pc" if os.name == "posix" else "pc or vm (default pc)"}}, ["name", "prompt", "when"]),
     _t("list_tasks", "List scheduled tasks.", {}, []),
     _t("delete_task", "Delete a scheduled task by id.", {"id": S}, ["id"]),
 ]
@@ -156,7 +157,12 @@ class Connect:
                 return f"(secret {n} isn't allowed in commands; the user can turn that on in Settings > Vault)"
             env[n] = self.vault.get(n)
         cmd = a.get("command", "")
-        if (a.get("where") or "vm") == "pc":
+        if os.name == "posix":
+            from native_desktop import argv
+            if a.get("where") == "vm":
+                return "(VM mode unavailable)"
+            p = subprocess.run(argv(cmd), env={**os.environ, **env}, capture_output=True, text=True, timeout=300)
+        elif (a.get("where") or "vm") == "pc":
             p = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], env={**os.environ, **env}, capture_output=True, text=True, timeout=300)
         else:
             exports = "".join(f"export {k}={json.dumps(v)}\n" for k, v in env.items())   # piped via stdin, never on a command line
@@ -276,7 +282,7 @@ class Connect:
             return "(that time is already in the past)"
         cur = getattr(self.srv, "AG", None) and self.srv.AG.cur or {}
         t = {"id": uuid.uuid4().hex[:8], "name": a["name"][:60], "prompt": a["prompt"], "when": a["when"],
-             "mode": a.get("mode") if a.get("mode") in ("pc", "vm") else "pc",
+             "mode": a.get("mode") if os.name == "nt" and a.get("mode") in ("pc", "vm") else "pc",
              "model": cur.get("model") or self.srv.CFG["model"], "enabled": True,
              "next": nxt.isoformat(timespec="minutes"), "last": None}
         self._save_tasks(self.tasks() + [t])
@@ -327,6 +333,13 @@ class Connect:
 
     @staticmethod
     def toast(title, text):
+        if os.name == "posix":
+            from native_desktop import host
+            try:
+                host.notify(title, text)
+            except OSError:
+                pass
+            return
         esc = lambda s: s.replace("'", "''").replace("<", " ").replace(">", " ").replace("&", "and")
         ps = ("[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null;"
               "$x = New-Object Windows.Data.Xml.Dom.XmlDocument;"

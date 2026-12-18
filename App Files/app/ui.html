@@ -1016,7 +1016,7 @@ async function send(){
   clock.end();S.routingId=null;ld.remove();ai.b.classList.remove('cursor');busy(false);loadChats();
   if(S.speak&&spoken.trim())speak(spoken);
 }
-function stop(){if(S.routingId||S.chat)post('/api/stop',{chat_id:S.routingId||S.chat.id});speechSynthesis.cancel()}
+function stop(){if(S.routingId||S.chat)post('/api/stop',{chat_id:S.routingId||S.chat.id});window.speechSynthesis?.cancel()}
 function busy(b){S.busy=b;window.dispatchEvent(new Event('generation'));const s=$('#send');s.disabled=!b&&!!$('.fx-chip.busy');s.title=b?'Stop (Esc)':'Send (Enter)';s.setAttribute('aria-label',b?'Stop':'Send');s.textContent=b?'Stop':'Send';s.classList.toggle('stop',b)}
 function approval(parent,ev){
   const a=el('div','appr');a.id='ap'+ev.id;
@@ -1162,16 +1162,17 @@ async function toggleMic(){
 $('#mic').onclick=toggleMic;
 
 /* ---------- speech out ---------- */
-function voices(){return speechSynthesis.getVoices()}
+function voices(){return window.speechSynthesis?.getVoices() || []}
 function pickVoice(){const v=voices();return v.find(x=>x.name===P.voice)||v.find(x=>/natural/i.test(x.name)&&/en-US/.test(x.lang))||v.find(x=>/en-US/.test(x.lang))}
 function speak(t){
+  if(!window.speechSynthesis)return;
   const clean=t.replace(/```[\s\S]*?```/g,' code block. ').replace(/[`*#>_]/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1');
-  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(clean);const v=pickVoice();if(v)u.voice=v;u.rate=+P.rate||1;speechSynthesis.speak(u);
+  window.speechSynthesis?.cancel();const u=new SpeechSynthesisUtterance(clean);const v=pickVoice();if(v)u.voice=v;u.rate=+P.rate||1;speechSynthesis.speak(u);
 }
 function fillVoices(){const s=$('#voiceSel');const v=voices();if(!v.length)return;s.innerHTML='';
   v.filter(x=>/^en/.test(x.lang)).concat(v.filter(x=>!/^en/.test(x.lang))).forEach(x=>{const o=el('option',null,esc(x.name.replace('Microsoft ','').replace(' Online (Natural)',' (natural)')+' · '+x.lang));o.value=x.name;s.append(o)});
   s.value=(pickVoice()||{}).name||''}
-speechSynthesis.onvoiceschanged=fillVoices;
+if(window.speechSynthesis)speechSynthesis.onvoiceschanged=fillVoices;
 $('#voiceSel').onchange=e=>setP('voice',e.target.value);
 $('#voiceRate').onchange=e=>setP('rate',+e.target.value);
 $('#voiceTest').onclick=()=>speak('Voice test. One, two, three.');
@@ -1247,7 +1248,7 @@ $('#sMaxOut').onchange=e=>saveCfg('max_tool_output',+e.target.value);
 $('#sLang').onchange=e=>setP('lang',e.target.value);
 function sw(id,get,set){const e=$(id);const draw=()=>e.classList.toggle('on',!!get());draw();e.onclick=()=>{set(!get());draw()}}
 sw('#swThink',()=>S.think,v=>{S.think=v;store.set('think',v)});
-sw('#swSpeak',()=>S.speak,v=>{S.speak=v;store.set('speak',v);if(!v)speechSynthesis.cancel()});
+sw('#swSpeak',()=>S.speak,v=>{S.speak=v;store.set('speak',v);if(!v)window.speechSynthesis?.cancel()});
 sw('#swCtx',()=>P.ctx,v=>setP('ctx',v));
 sw('#swAutoSend',()=>P.autoSend,v=>setP('autoSend',v));
 sw('#swGpuStart',()=>P.gpuStart,v=>setP('gpuStart',v));

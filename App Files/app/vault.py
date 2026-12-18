@@ -32,6 +32,14 @@ def _unprotect(data: bytes) -> bytes:
     finally:
         ctypes.windll.kernel32.LocalFree(out.pbData)
 
+if os.name == "posix":
+    from native_desktop import cipher
+    def _protect(data):
+        return cipher(create=True).encrypt(data)
+
+    def _unprotect(data):
+        return cipher().decrypt(data)
+
 LEVELS = ("always", "writes", "never")
 REF = re.compile(r"\{\{secret:([A-Za-z0-9_.-]+)\}\}")
 

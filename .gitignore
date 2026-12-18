@@ -77,3 +77,19 @@ __pycache__/
 !/App Files/skills/browser/SKILL.md
 !/App Files/skills/connections/SKILL.md
 !/App Files/skills/security-audit/SKILL.md
+
+!/ports/
+/ports/*
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/ports.yml
+!/ports/desktop.js
+!/ports/install.sh
+!/ports/linux_desktop.py
+!/ports/mac_desktop.py
+!/ports/native_desktop.py
+!/ports/package.py
+!/ports/requirements.txt
+!/ports/setup_models.py
+!/ports/smoke.py
+!/ports/start.sh

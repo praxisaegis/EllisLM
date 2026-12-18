@@ -9,6 +9,7 @@
   /* ================= 1. custom top bar (desktop window) ================= */
   const DRAG = 'pywebview-drag-region';
   function desktop() {
+    if (!window.pywebview?.api?.toggle_max) return;
     if (root.classList.contains('desktop')) return;
     root.classList.add('desktop');
     const api = window.pywebview.api;

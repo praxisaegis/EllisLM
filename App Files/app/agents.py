@@ -215,13 +215,22 @@ class Agents:
               f"Set-Location -LiteralPath '{folder}'; $t = Get-Content -Raw -LiteralPath '{tfile}'; "
               f"& '{exe}' run --model 'ollama/{model}' $t 2>&1 | Tee-Object -FilePath '{log}'; "
               "Write-Host ''; Write-Host 'Code agent finished. This window closes in 5 s.'; Start-Sleep 5")
-        self._progress(f"[code agent] working in {folder} (watch its window)")
-        p = subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
+        self._progress(f"[code agent] working in {folder}" + (" (watch its window)" if os.name == "nt" else ""))
+        if os.name == "posix":
+            with open(log, "wb") as stream:
+                p = subprocess.Popen([exe, "run", "--model", "ollama/" + model, task],
+                                     cwd=folder, stdout=stream, stderr=subprocess.STDOUT, start_new_session=True)
+        else:
+            p = subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
                              creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
         limit = time.time() + float(self.srv.CFG.get("agent_timeout", 1800))
         while p.poll() is None:
             if self._stopped() or time.time() > limit:
-                subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+                if os.name == "posix":
+                    import signal
+                    os.killpg(p.pid, signal.SIGTERM)
+                else:
+                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
                 return "(code agent stopped" + (" by the user)" if self._stopped() else ": time limit reached)")
             time.sleep(1)
         out = ""

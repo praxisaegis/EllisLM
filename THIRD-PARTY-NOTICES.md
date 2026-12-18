@@ -107,3 +107,10 @@ Some packages carry other software inside them, with its own license. Examples: 
 ## Plugins
 
 Plugins you install from GitHub are third-party code under their own licenses.
+
+## Linux and macOS preview packages
+
+- [AppImage Type 2 runtime](https://github.com/AppImage/type2-runtime) embeds the Linux launcher. Its source and bundled library notices are available upstream.
+- [keyring](https://github.com/jaraco/keyring) and [SecretStorage](https://github.com/mitya57/secretstorage) provide access to system credential services.
+- [PyObjC](https://github.com/ronaldoussoren/pyobjc), [PyGObject](https://pygobject.gnome.org/) and system WebKit provide the native interface.
+- [Playwright](https://playwright.dev/python/) downloads a Chromium browser and its bundled notices during installation.
