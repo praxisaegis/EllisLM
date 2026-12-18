@@ -23,7 +23,7 @@ static class Look
         Raised = Color.FromArgb(0x30, 0x2c, 0x2c), Line = Color.FromArgb(0x45, 0x40, 0x40), Text = Color.FromArgb(0xf0, 0xec, 0xe8),
         Dim = Color.FromArgb(0xc3, 0xbc, 0xba), Faint = Color.FromArgb(0xa2, 0x9a, 0x99), Accent = Color.FromArgb(0xec, 0xb4, 0xb7),
         Ok = Color.FromArgb(0x84, 0xdc, 0xa5), Warn = Color.FromArgb(0xf8, 0xca, 0x6e), Err = Color.FromArgb(0xff, 0x86, 0x7d);
-    public static Font Head = new Font("Bahnschrift", 17f), Body = new Font("Segoe UI", 9.75f), Small = new Font("Segoe UI", 8.75f), Bold = new Font("Segoe UI Semibold", 9.75f);
+    public static Font Head = new Font("Segoe UI Semibold", 14f), Body = new Font("Segoe UI", 9.75f), Small = new Font("Segoe UI", 8.75f), Bold = new Font("Segoe UI Semibold", 9.75f);
     public static float Scale = 1f;
     public static int S(int px) { return (int)Math.Round(px * Scale); }
 }
@@ -124,7 +124,7 @@ class Setup : Form
     readonly Dictionary<string, Row> rows = new Dictionary<string, Row>();
     readonly List<RadioButton> tierBtns = new List<RadioButton>();
     readonly CheckBox agree = Check("I am 18 or older and I accept everything on these pages"),
-        std = Check("Standard model"), abl = Check("Abliterated (uncensored) model"), vm = Check("Linux VM for the AI (about 2 GB)"), open = Check("Open EllisLM now");
+        std = Check("Standard model"), abl = Check("Abliterated model"), vm = Check("Linux VM"), open = Check("Open EllisLM now");
     Label diskNote; Label status;
     Dictionary<string, object> scan;
     System.Collections.ArrayList tiers;
@@ -158,14 +158,12 @@ class Setup : Form
         var ico = Assembly.GetExecutingAssembly().GetManifestResourceStream("logo.ico");
         Icon = new Icon(ico, 32, 32); ico.Position = 0;
 
-        rail.SetBounds(0, 0, Look.S(190), ClientSize.Height); rail.BackColor = Look.Rail;
-        var logo = new PictureBox { Image = LargestImage(ico), SizeMode = PictureBoxSizeMode.Zoom, Bounds = new Rectangle(Look.S(24), Look.S(26), Look.S(56), Look.S(56)) };
-        var brand = new Label { Text = "EllisLM", Font = Look.Head, ForeColor = Look.Text, AutoSize = true, Location = new Point(Look.S(20), Look.S(92)) };
-        rail.Controls.Add(logo); rail.Controls.Add(brand);
+        rail.SetBounds(0, 0, Look.S(190), ClientSize.Height); rail.BackColor = Look.Bg;
+        rail.Controls.Add(new Label { Text = "EllisLM", Font = Look.Bold, ForeColor = Look.Text, AutoSize = true, Location = new Point(Look.S(24), Look.S(24)) });
         string[] names = { "Terms of Use", "License", "Notices", "Agreement", "Your PC", "Install", "Done" };
         for (int i = 0; i < 7; i++)
         {
-            steps[i] = new Label { Text = names[i], Font = Look.Body, Bounds = new Rectangle(Look.S(24), Look.S(146 + i * 30), Look.S(150), Look.S(24)), TextAlign = ContentAlignment.MiddleLeft };
+            steps[i] = new Label { Text = names[i], Font = Look.Body, Bounds = new Rectangle(Look.S(24), Look.S(70 + i * 30), Look.S(150), Look.S(24)), TextAlign = ContentAlignment.MiddleLeft };
             rail.Controls.Add(steps[i]);
         }
         page.SetBounds(Look.S(190), 0, ClientSize.Width - Look.S(190), ClientSize.Height - Look.S(64)); page.BackColor = Look.Bg;
@@ -324,7 +322,7 @@ class Setup : Form
             Put(new Label { Text = s[0], ForeColor = Look.Faint, AutoSize = true }, x, y);
             Put(new Label { Text = s[1], ForeColor = Look.Text, Size = new Size(Wide - Look.S(100), Look.S(20)), AutoEllipsis = true }, x + Look.S(100), y); y += Look.S(22);
         }
-        if ((bool)scan["slow"]) { Put(new Label { Text = "No NVIDIA or AMD graphics card found. Models will run on the CPU, which is slower.", ForeColor = Look.Warn, Font = Look.Small, AutoSize = true }, x, y); y += Look.S(20); }
+        if ((bool)scan["slow"]) { Put(new Label { Text = "No supported graphics card. Models will run slowly.", ForeColor = Look.Warn, Font = Look.Small, AutoSize = true }, x, y); y += Look.S(20); }
         y += Look.S(14);
         Put(new Label { Text = "Model size", Font = Look.Bold, AutoSize = true }, x, y); y += Look.S(26);
         tiers = (System.Collections.ArrayList)scan["tiers"]; tierBtns.Clear();
@@ -340,10 +338,8 @@ class Setup : Form
         }
         y += Look.S(10);
         Put(std, x, y); y += Look.S(26);
-        Put(abl, x, y); y += Look.S(22);
-        Put(new Label { Text = "Refusals are removed, so it can produce harmful or wrong content. You're responsible for how you use it.", Font = Look.Small, ForeColor = Look.Faint, AutoSize = true, MaximumSize = new Size(Wide - Look.S(20), 0) }, x + Look.S(18), y); y += Look.S(42);
-        bool wsl = (bool)scan["wsl"]; vm.Enabled = wsl; if (!wsl) vm.Checked = false; Put(vm, x, y); y += Look.S(22);
-        if (!wsl) { Put(new Label { Text = "Needs Windows Subsystem for Linux. Run \"wsl --install\" as administrator, restart, then run Setup again.", Font = Look.Small, ForeColor = Look.Faint, AutoSize = true }, x + Look.S(18), y); }
+        Put(abl, x, y); y += Look.S(26);
+        bool wsl = (bool)scan["wsl"]; if (!wsl) { vm.Checked = false; vm.Text = "Linux VM (needs WSL)"; vm.ForeColor = Look.Dim; vm.CheckedChanged += delegate { if (vm.Checked) vm.Checked = false; }; } Put(vm, x, y);
         diskNote = new Label { AutoSize = true, Font = Look.Small }; Put(diskNote, x, page.Height - Look.S(26));
         page.ResumeLayout();
         Buttons("Cancel", "Install", true, Install);
