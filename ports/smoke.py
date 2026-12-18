@@ -10,6 +10,7 @@ import urllib.request
 
 if os.getenv("GITHUB_ACTIONS") != "true" or os.getenv("RUNNER_ENVIRONMENT") != "github-hosted":
     raise SystemExit("Only run this test on a disposable hosted runner.")
+sys.argv[0] = str(Path(sys.argv[0]).resolve())   # pywebview finds its base folder from argv[0]; keep it valid after chdir
 root = Path(sys.argv[1]).resolve() / "App Files"
 os.chdir(root)
 sys.path.insert(0, str(root/"app"))
