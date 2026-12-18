@@ -1001,6 +1001,7 @@ async function send(){
           if(sentPreset)store.set('preset:'+ev.id,sentPreset)
         }
         else if(ev.type==='codemode'){$('#codeFlag').textContent='Code'}
+        else if(ev.type==='suggest'){window.dispatchEvent(new CustomEvent('ellis-suggest',{detail:ev}))}
         else if(ev.type==='loaded'){ld.remove();ai.b.classList.add('cursor')}
         else if(ev.type==='thinking'){ai.th.textContent+=ev.text;ai.th.scrollTop=1e9}
         else if(ev.type==='token'){if(!ai.seg){ai.seg=el('div','answer');ai.b.append(ai.seg);ai.text=''}ai.text+=ev.text;spoken+=ev.text;ai.seg.raw=ai.text;ai.seg.innerHTML=md(ai.text)}

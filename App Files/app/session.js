@@ -72,6 +72,19 @@
 
   fetch('/api/status').then(r => r.json()).then(s => { for (const k in s.paths || {}) { const b = q('[data-path="' + k + '"]'); if (b) b.textContent = s.paths[k]; } }).catch(() => {});
 
+  /* ---------------- "turn on <tools>?" offer ---------------- */
+  document.head.append(mk('style', null, `.offer{margin:10px auto;max-width:720px;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--dim)}
+  .offer span{flex:1}.offer button{border:1px solid var(--line2);background:var(--panel2);border-radius:8px;padding:5px 12px;font:12px var(--body);color:var(--text);cursor:pointer}
+  .offer .go{background:var(--amber);color:#2a1c06;border-color:var(--amber)}`));
+  window.addEventListener('ellis-suggest', e => {
+    const d = e.detail, msgs = q('#msgs'); if (!msgs || !TG || TG.includes(d.group)) return;
+    const bar = mk('div', 'offer', '<span>This looks like it needs <b>' + E(d.label) + '</b>. Turn it on for this chat?</span>');
+    const yes = mk('button', 'go', 'Turn on'), no = mk('button', null, 'Not now');
+    yes.onclick = () => { TG = [...new Set([...TG, d.group])]; saveTG(); bar.firstChild.innerHTML = E(d.label) + ' is on. Ask again.'; yes.remove(); no.remove(); setTimeout(() => bar.remove(), 4000); };
+    no.onclick = () => bar.remove();
+    bar.append(yes, no); msgs.append(bar); if (typeof toBottom === 'function') toBottom(true);
+  });
+
   /* ---------------- open browser button ---------------- */
   const foot = q('#side .foot');
   if (foot) {

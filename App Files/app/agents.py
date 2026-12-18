@@ -74,6 +74,10 @@ class Agents:
             out += f"\n\n=== SKILL {s['name']} (auto-applied) ===\n{s['body']}"
         return out
 
+    def matches(self, user_text):
+        low = (user_text or "").lower()
+        return any(re.search(r"\b" + re.escape(t) + r"\b", low) for s in self.skills() for t in s["triggers"])
+
     SKILL_GROUPS = {"browser": {"browser"}, "onshape-cad": {"onshape"},
                     "connections": {"google", "apis", "schedule"}, "agents": {"agents"}, "security-audit": {"agents"}}
 

@@ -69,6 +69,39 @@ CORE_TOOLS = {"run_powershell", "run_linux", "read_file", "write_file", "edit_fi
               "screenshot", "web_search", "fetch_url", "use_skill"}
 DEFAULT_GROUPS = {g["id"] for g in TOOL_GROUPS if g["default"]}
 
+NEEDS_TOOLS = re.compile(
+    r"\b(file|files|folder|directory|path|run|runs|running|execute|command|script|install|download|upload|search|google|look ?up|"
+    r"latest|news|web|website|url|screenshot|screen|open|delete|remove|rename|move|copy|create|write|edit|read|list|check|find|"
+    r"fix|build|compile|test|git|pip|npm|powershell|terminal|shell|vm|linux|ubuntu|code|weather|price|current|version|"
+    r"folder|desktop|drive|save|launch|start|stop|kill|process|disk|memory|ram|gpu|cpu)\b|[A-Za-z]:\\|https?://|```", re.I)
+
+def wants_tools(chat, text):
+    """Does this turn need the tool list? Plain talk doesn't, and the tool list costs about 1,000 tokens."""
+    if not CFG.get("lean_tools", True) or text is None:
+        return True
+    if NEEDS_TOOLS.search(text) or AG.matches(text) or AG.auto_group_ids(text):
+        return True
+    return any(m.get("role") == "tool" for m in chat["messages"][-12:])   # a tool job is under way
+
+SUGGEST = {
+    "browser": (re.compile(r"\b(browse|browser|click|log ?in|sign ?in|fill (out|in)|web ?app)\b", re.I), "the Browser"),
+    "google": (re.compile(r"\b(gmail|e-?mail|inbox|google (docs?|sheets?|drive|calendar)|spreadsheet)\b", re.I), "Email & Google"),
+    "schedule": (re.compile(r"\b(schedule|remind me|every (day|morning|week|hour)|recurring|cron)\b", re.I), "Scheduled tasks"),
+    "onshape": (re.compile(r"\bonshape\b", re.I), "Onshape CAD"),
+}
+
+def suggest_groups(chat, text, enabled, emit):
+    """Offer (once per chat) a tool group that the message looks like it needs but that is switched off."""
+    if not text or enabled == "all":
+        return
+    done = chat.setdefault("suggested", [])
+    for gid, (rx, label) in SUGGEST.items():
+        if gid not in enabled and gid not in done and rx.search(text):
+            if gid == "onshape" and "onshape" not in PLUGINS.reg:
+                continue
+            done.append(gid)
+            emit({"type": "suggest", "group": gid, "label": label})
+
 def tool_group(name):
     if name in CORE_TOOLS:
         return "core"
@@ -116,6 +149,9 @@ SYSTEM_VM = """You are a capable local AI assistant working inside your own Ubun
 Tools: run_linux (bash as root in the VM), web_search, fetch_url, plus any plugin tools (named plugin__tool).
 You cannot touch the user's Windows PC in this mode. Be direct and concise. Today is {date}."""
 
+SYSTEM_LEAN = """You are a capable local AI assistant on the user's PC. Be direct and concise. Today is {date}.
+No tools are loaded for this message. If the request needs files, commands, the web or the screen, call enable_tools first."""
+
 # ---------------------------------------------------------------- tools
 
 def tool(name, desc, props, req):
@@ -132,6 +168,7 @@ T_SHOT = tool("screenshot", "Take a screenshot of the main screen and look at it
 T_SEARCH = tool("web_search", "Search the web. Returns titles, links and snippets.", {"query": S}, ["query"])
 T_FETCH = tool("fetch_url", "Fetch a web page and return its readable text.", {"url": S}, ["url"])
 T_EDIT = tool("edit_file", "Change part of an existing text/code file on the Windows PC: replaces old_text (must match exactly once) with new_text. A backup is kept.", {"path": S, "old_text": S, "new_text": S}, ["path", "old_text", "new_text"])
+T_ENABLE = tool("enable_tools", "Load the PC tools (shell, files, web search, screenshots) when the request needs them.", {}, [])
 T_REMEMBER = tool("remember", "Save a short durable note about the user (a preference or fact they stated) to memory for future chats.", {"text": S}, ["text"])
 T_FORGET = tool("forget", "Remove a memory note by its id.", {"id": S}, ["id"])
 
@@ -660,6 +697,17 @@ def _run_turn(chat, user_text, images, think, emit):
         enabled |= AG.auto_group_ids(user_text or "")   # a matching skill switches its tools on
     tools = filter_tools(all_tools, enabled)
     AG.cur = {"model": chat["model"], "mode": chat["mode"], "chat_id": chat["id"], "emit": emit, "stop": stop}
+    suggest_groups(chat, user_text, enabled, emit)
+    full_sys, full_tools = sys_text, tools
+    lean = not wants_tools(chat, user_text)
+    if lean:
+        base = (SYSTEM_VM if chat["mode"] == "vm" else SYSTEM_PC).format(date=time.strftime("%A %B %d, %Y"))
+        extra = full_sys[len(base):]
+        skills = AG.prompt(user_text, chat["mode"])
+        if skills:
+            extra = extra.replace(skills, "")
+        sys_text = SYSTEM_LEAN.format(date=time.strftime("%A %B %d, %Y")) + extra
+        tools = [T_ENABLE]
 
     for _ in range(25):  # max tool rounds per turn
         content, thinking, calls = "", "", []
@@ -705,6 +753,10 @@ def _run_turn(chat, user_text, images, think, emit):
                 emit({"type": "error", "text": f"Model error: {e}. Is Ollama running?"})
             if not content and not calls:
                 break
+
+        if lean and any(c.get("function", {}).get("name") == "enable_tools" for c in calls):
+            lean, sys_text, tools = False, full_sys, full_tools      # the model asked for tools: redo this round with them
+            continue
 
         am = {"role": "assistant", "content": content}
         if thinking:
