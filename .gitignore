@@ -1,0 +1,79 @@
+# Allowlist: everything is ignored unless it's named here, so personal data can't slip in.
+/*
+!/.gitignore
+!/.github/
+!/README.md
+!/LICENSE
+!/TERMS.md
+!/THIRD-PARTY-NOTICES.md
+!/App Files/
+/App Files/*
+!/App Files/Setup.ps1
+!/App Files/launcher.cs
+!/App Files/requirements.lock
+!/App Files/app/
+!/App Files/release/
+!/App Files/skills/
+/App Files/skills/*
+!/App Files/skills/agents/
+!/App Files/skills/browser/
+!/App Files/skills/connections/
+!/App Files/skills/security-audit/
+!/App Files/plugins/
+/App Files/plugins/*
+!/App Files/plugins/browser/
+__pycache__/
+*.pyc
+*.log
+*.bak
+*.tmp
+
+# Exact source and artwork allowlist
+/.github/*
+/App Files/app/*
+/App Files/release/*
+/App Files/plugins/browser/*
+/App Files/skills/browser/*
+/App Files/skills/agents/*
+/App Files/skills/connections/*
+/App Files/skills/security-audit/*
+!/.github/images/
+/.github/images/*
+!/.github/images/chat.png
+!/.github/images/logo.svg
+!/.github/images/social.png
+!/App Files/app/agents.py
+!/App Files/app/browser_core.py
+!/App Files/app/browser_panel.py
+!/App Files/app/connect.js
+!/App Files/app/connect.py
+!/App Files/app/context.js
+!/App Files/app/context.py
+!/App Files/app/extras.css
+!/App Files/app/extras.js
+!/App Files/app/features.css
+!/App Files/app/features.js
+!/App Files/app/features.py
+!/App Files/app/local_tools.py
+!/App Files/app/logo.ico
+!/App Files/app/logo.svg
+!/App Files/app/panel.css
+!/App Files/app/panel.js
+!/App Files/app/plugins.py
+!/App Files/app/retention.js
+!/App Files/app/retention.py
+!/App Files/app/server.py
+!/App Files/app/session.js
+!/App Files/app/ui.html
+!/App Files/app/vault.py
+!/App Files/plugins/browser/ai_app_plugin.py
+!/App Files/plugins/browser/plugin.json
+!/App Files/release/Install.ps1
+!/App Files/release/Make Release.ps1
+!/App Files/release/Setup.cs
+!/App Files/release/Setup.manifest
+!/App Files/release/plugins.default.json
+!/App Files/skills/agents/SKILL.md
+!/App Files/skills/browser/SKILL.md
+!/App Files/skills/connections/SKILL.md
+!/App Files/skills/security-audit/SKILL.md
