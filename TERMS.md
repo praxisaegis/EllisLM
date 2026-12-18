@@ -4,7 +4,7 @@ Last updated: December 18, 2026
 
 These Terms of Use ("Terms") apply to EllisLM (the "Software"): the app, its installer and launcher, and the files distributed with them. By installing or using the Software, you ("you" or "User") agree to these Terms. If you do not agree, do not install or use it.
 
-This document was not written by a lawyer and is not legal advice.
+This document was not written by a lawyer and is not legal advice. No document can remove every risk. Some laws do not let a person waive certain claims, and some of the clauses below may not be enforceable everywhere. They apply as far as the law allows.
 
 ## 1. Eligibility
 You must be at least 18 years old, or the age of majority where you live if that is higher, to install or use the Software.
@@ -48,16 +48,22 @@ THE SOFTWARE IS PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTIES OF ANY K
 ## 8. Limitation of liability
 TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE AUTHOR AND ANY CONTRIBUTORS WILL NOT BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY, OR PUNITIVE DAMAGES, OR FOR ANY LOSS OF DATA, PROFITS, REVENUE, GOODWILL, OR HARDWARE, ARISING OUT OF OR RELATING TO THE SOFTWARE, ANY MODEL OR PLUGIN, ANY OUTPUT, OR ANY ACTION TAKEN BY OR THROUGH THE SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES. WHERE LIABILITY CANNOT BE EXCLUDED, THE AUTHOR'S TOTAL LIABILITY IS LIMITED TO THE AMOUNT YOU PAID FOR THE SOFTWARE, WHICH IS ZERO (US $0). Some places do not allow some of these limits, so parts of this section may not apply to you.
 
-## 9. Indemnification
+## 9. Assumption of risk and release of claims
+You use the Software, every model, plugin and output, entirely at your own risk. To the maximum extent the law allows, you release the Author and any contributors from every claim, demand, and cause of action of any kind, known or unknown, that you or anyone acting for you may have, now or later, arising out of or relating to your use of the Software, any model or plugin, any output, or anything that happens to you, your computer, your data, your accounts, or other people as a result. You agree not to sue, or bring any claim against, the Author or any contributors over those things.
+
+## 10. The Author has no part in your use
+The Author does not host, run, monitor, review, approve, or control how you use the Software, which models you choose, what you ask them, or what they produce. Everything runs on your own computer. Nothing you create, do, or cause with the Software is created, done, or caused by the Author, and the Author is not a party to it. You agree that you will not claim otherwise, and that you will not use these Terms, the Software, or its existence as a defense, excuse, or evidence against the Author in any dispute, investigation, or proceeding about your own conduct or its results.
+
+## 11. Indemnification
 To the extent the law allows, you agree to defend, indemnify, and hold harmless the Author and any contributors from all claims, damages, losses, liabilities, costs, and expenses (including reasonable attorneys' fees) arising from: your use or misuse of the Software; any model, plugin, or output you use or create with it; your violation of these Terms; or your violation of any law or third-party right.
 
-## 10. Third-party components
+## 12. Third-party components
 The Software relies on third-party software and services, and it downloads third-party models and plugins. Each has its own license and terms (see THIRD-PARTY-NOTICES.md and each model's or plugin's own page). The Author does not control, endorse, or take responsibility for them, and they may change or become unavailable at any time.
 
-## 11. No affiliation
+## 13. No affiliation
 EllisLM is an independent project. It is not affiliated with, endorsed by, or sponsored by Alibaba (Qwen), Google (Gemma), Ollama, Anthropic, OpenAI, Microsoft, huihui-ai, the OpenCode team, or any other company or project named in it. Product names and trademarks belong to their owners and are used only to say what the Software works with.
 
-## 12. Privacy
+## 14. Privacy
 The Software runs on your computer. Your chats, files, memory notes and saved secrets are stored in its own folder. **Nothing is sent to the Author**: there is no account, no analytics and no tracking.
 
 Some features contact other services, which have their own privacy policies:
@@ -68,10 +74,10 @@ Some features contact other services, which have their own privacy policies:
 
 The browser panel uses a separate WebView2 profile in the app folder. Cookies, site data and sign-ins can persist after you close the app. You and the AI share tabs. Browser tools can read pages and act with your signed-in permissions. Enter passwords yourself. Use Clear browsing data in the browser menu to remove stored panel data. The separate Edge fallback uses its own profile.
 
-## 13. Updates and termination
-The Author may change the Software or these Terms, and does not have to provide updates, support, or fixes. Changed Terms apply to versions released after the change. You can stop using the Software at any time by deleting it. Sections 4 through 11 and 14 continue to apply after you stop.
+## 15. Updates and termination
+The Author may change the Software or these Terms, and does not have to provide updates, support, or fixes. Changed Terms apply to versions released after the change. You can stop using the Software at any time by deleting it. Sections 4 through 13 and 16 continue to apply after you stop.
 
-## 14. General
-The laws of the State of New York, USA, govern these Terms, without regard to its conflict-of-law rules, except where the law where you live requires otherwise. If any part of these Terms is unenforceable, the rest stays in effect. The LICENSE file (MIT) governs your rights to copy, modify, and distribute the source code. These Terms govern installing and using the packaged app. If the two conflict about the source code, the LICENSE wins.
+## 16. General
+The laws of the State of New York, USA, govern these Terms, without regard to its conflict-of-law rules, except where the law where you live requires otherwise. If any part of these Terms is unenforceable, the rest stays in effect, and the unenforceable part is limited as little as the law needs. The LICENSE file (MIT) governs your rights to copy, modify, and distribute the source code. These Terms govern installing and using the packaged app. If the two conflict about the source code, the LICENSE wins.
 
 By installing or using EllisLM, you confirm that you have read, understood, and agreed to these Terms.

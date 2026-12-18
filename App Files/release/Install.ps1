@@ -139,7 +139,7 @@ function Get-Scan {
   $pick = $tiers.Count - 1
   for ($i = 0; $i -lt $tiers.Count; $i++) { if ($tiers[$i].runs -and ($tiers[$i].ablGb + $tiers[$i].stdGb + 15) -le $free) { $pick = $i; break } }
   $wsl = $false
-  try { & wsl.exe --status *> $null; $wsl = ($LASTEXITCODE -eq 0) } catch {}
+  try { $wp = Start-Process wsl.exe -ArgumentList "--status" -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $env:TEMP "ellis-wsl.txt") -ErrorAction Stop; if ($wp.WaitForExit(8000)) { $wsl = ($wp.ExitCode -eq 0) } else { try { $wp.Kill() } catch {} } } catch {}   # wsl --status can hang on some PCs
   $scan = @{ cpu = ($cpus[0].Name -replace "\s+", " ").Trim(); threads = ($cpus | Measure-Object NumberOfLogicalProcessors -Sum).Sum; ram = $ram; gpu = $gpu; vram = $vram
              slow = ($use -eq 0); free = $free; drive = [IO.Path]::GetPathRoot($Root); wsl = $wsl; ollama = [bool](Find-Ollama); pick = $pick; tiers = $tiers }
   Say ("@@scan|" + ($scan | ConvertTo-Json -Compress -Depth 4))

@@ -118,12 +118,12 @@ class Setup : Form
     readonly string script;
     readonly bool isolated;
     readonly Panel rail = new Panel(), page = new Panel(), foot = new Panel();
-    readonly Label[] steps = new Label[4];
+    readonly Label[] steps = new Label[7];
     readonly Btn back = new Btn("Cancel", false), next = new Btn("Next", true), copy = new Btn("Copy log", false);
     readonly StringBuilder log = new StringBuilder();
     readonly Dictionary<string, Row> rows = new Dictionary<string, Row>();
     readonly List<RadioButton> tierBtns = new List<RadioButton>();
-    readonly CheckBox agree = Check("I am 18 or older, and I have read and agree to the Terms of Use and License"),
+    readonly CheckBox agree = Check("I am 18 or older and I accept everything on these pages"),
         std = Check("Standard model"), abl = Check("Abliterated (uncensored) model"), vm = Check("Linux VM for the AI (about 2 GB)"), open = Check("Open EllisLM now");
     Label diskNote; Label status;
     Dictionary<string, object> scan;
@@ -162,10 +162,10 @@ class Setup : Form
         var logo = new PictureBox { Image = LargestImage(ico), SizeMode = PictureBoxSizeMode.Zoom, Bounds = new Rectangle(Look.S(24), Look.S(26), Look.S(56), Look.S(56)) };
         var brand = new Label { Text = "EllisLM", Font = Look.Head, ForeColor = Look.Text, AutoSize = true, Location = new Point(Look.S(20), Look.S(92)) };
         rail.Controls.Add(logo); rail.Controls.Add(brand);
-        string[] names = { "Terms", "Your PC", "Install", "Done" };
-        for (int i = 0; i < 4; i++)
+        string[] names = { "Terms of Use", "License", "Notices", "Agreement", "Your PC", "Install", "Done" };
+        for (int i = 0; i < 7; i++)
         {
-            steps[i] = new Label { Text = names[i], Font = Look.Body, Bounds = new Rectangle(Look.S(24), Look.S(150 + i * 32), Look.S(150), Look.S(24)), TextAlign = ContentAlignment.MiddleLeft };
+            steps[i] = new Label { Text = names[i], Font = Look.Body, Bounds = new Rectangle(Look.S(24), Look.S(146 + i * 30), Look.S(150), Look.S(24)), TextAlign = ContentAlignment.MiddleLeft };
             rail.Controls.Add(steps[i]);
         }
         page.SetBounds(Look.S(190), 0, ClientSize.Width - Look.S(190), ClientSize.Height - Look.S(64)); page.BackColor = Look.Bg;
@@ -179,7 +179,7 @@ class Setup : Form
         back.Click += delegate { Close(); };
         copy.Click += delegate { try { Clipboard.SetText(log.ToString()); copy.Text = "Copied"; } catch { copy.Text = "Try again"; } };
         std.Checked = abl.Checked = open.Checked = true;
-        agree.CheckedChanged += delegate { if (stage == 0) next.Enabled = agree.Checked; };
+        agree.CheckedChanged += delegate { if (stage == 3) next.Enabled = atEnd && !legalMissing && agree.Checked; };
         std.CheckedChanged += delegate { Totals(); }; abl.CheckedChanged += delegate { Totals(); }; vm.CheckedChanged += delegate { Totals(); };
         FormClosing += OnClosingAsk;
         Terms();
@@ -205,7 +205,7 @@ class Setup : Form
         stage = step;
         page.SuspendLayout();
         page.Controls.Clear();
-        for (int i = 0; i < 4; i++) { steps[i].ForeColor = i == step ? Look.Accent : i < step ? Look.Dim : Color.FromArgb(0x6e, 0x67, 0x65); steps[i].Font = i == step ? Look.Bold : Look.Body; }
+        for (int i = 0; i < 7; i++) { steps[i].ForeColor = i == step ? Look.Accent : i < step ? Look.Dim : Color.FromArgb(0x6e, 0x67, 0x65); steps[i].Font = i == step ? Look.Bold : Look.Body; }
         int y = Look.S(24);
         Put(new Label { Text = title, Font = Look.Head, ForeColor = Look.Text, AutoSize = true }, Look.S(25), y);
         y += Look.S(36);
@@ -216,29 +216,94 @@ class Setup : Form
     Control Put(Control c, int x, int y) { c.Location = new Point(x, y); page.Controls.Add(c); return c; }
     void Buttons(string b, string n, bool on, Action go) { back.Text = b; next.Text = n; next.Enabled = on; next.Visible = n != null; onNext = go; copy.Text = "Copy log"; }
 
-    void Terms()
+    [StructLayout(LayoutKind.Sequential)] struct SCROLLINFO { public int cbSize, fMask, nMin, nMax, nPage, nPos, nTrackPos; }
+    [DllImport("user32.dll")] static extern bool GetScrollInfo(IntPtr h, int bar, ref SCROLLINFO si);
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+
+    TextBox legalBox; Label legalHint; Timer legalTimer; bool atEnd, legalMissing;
+
+    const string NoticeText =
+        "IMPORTANT NOTICE. READ THIS BEFORE YOU INSTALL.\r\n\r\n" +
+        "By continuing you confirm that:\r\n\r\n" +
+        "1. You are 18 or older.\r\n\r\n" +
+        "2. EllisLM is free software provided \"as is\". The Author gives no warranty of any kind.\r\n\r\n" +
+        "3. AI models, including abliterated (uncensored) ones, can produce harmful, false, offensive or illegal content. The Author does not make or control them.\r\n\r\n" +
+        "4. EllisLM can let an AI run commands, change or delete files, browse the web and use accounts you connect. It can damage your data or your system. Back up first.\r\n\r\n" +
+        "5. You alone are responsible for everything you do with EllisLM, every model you run, and everything it makes.\r\n\r\n" +
+        "6. The Author is not responsible or liable for anything you do, or for anything that happens to you, your computer, your data or other people as a result of using EllisLM. You release the Author from all claims over it and agree not to sue. You also agree not to use EllisLM, or these terms, as an excuse or as evidence against the Author in any dispute or proceeding about your own conduct.\r\n\r\n" +
+        "7. You will follow the laws that apply to you and the license of every model you download.\r\n\r\n" +
+        "8. Some laws do not allow some of these terms. Where that is so, the terms apply as far as the law allows.\r\n\r\n" +
+        "This notice adds to, and does not replace, the Terms of Use, License and third-party notices on the earlier pages.\r\n";
+
+    static string Clean(string md)
     {
-        int y = Begin(0, "Terms of Use", null), x = Look.S(28);
-        var sb = new StringBuilder();
-        foreach (string f in new[] { "TERMS.md", "LICENSE" })
+        var o = new StringBuilder();
+        foreach (string raw in md.Replace("\r\n", "\n").Split('\n'))
         {
-            string p = Path.Combine(root, f);
-            if (!File.Exists(p)) { sb.Append("Missing file: " + f); agree.Enabled = false; continue; }
-            sb.Append(File.ReadAllText(p, Encoding.UTF8).Replace("\r\n", "\n").Replace("**", "").Replace("\n## ", "\n\n").Replace("# ", "").Replace("\n", "\r\n")).Append("\r\n\r\n");
+            string l = raw;
+            if (l.StartsWith("|"))
+            {
+                if (l.Replace("|", "").Replace("-", "").Replace(":", "").Trim().Length == 0) continue;
+                l = l.Trim().Trim('|').Replace(" | ", "   |   ").Trim();
+            }
+            o.Append(l.Replace("**", "").Replace("`", "")).Append("\r\n");
         }
-        var box = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.None, BackColor = Look.Panel, ForeColor = Look.Text, Font = Look.Body, Text = sb.ToString(), TabStop = false };
-        var wrap = new Panel { BackColor = Look.Panel, Size = new Size(Wide, page.Height - y - Look.S(50)), Padding = new Padding(Look.S(14), Look.S(12), Look.S(4), Look.S(12)) };
-        box.Dock = DockStyle.Fill; wrap.Controls.Add(box); Put(wrap, x, y);
-        Put(agree, x, page.Height - Look.S(36));
-        page.ResumeLayout();
-        try { SetWindowTheme(box.Handle, "DarkMode_Explorer", null); } catch { }      // dark scrollbar
-        Buttons("Cancel", "I agree", agree.Checked, Scan);
-        ActiveControl = agree;
+        return o.ToString().Replace("\r\n## ", "\r\n\r\n").Replace("\r\n### ", "\r\n\r\n").Replace("# ", "");
     }
+
+    bool AtEnd()
+    {
+        if (legalBox == null || !legalBox.IsHandleCreated) return false;
+        var si = new SCROLLINFO(); si.cbSize = Marshal.SizeOf(si); si.fMask = 0x17;
+        if (!GetScrollInfo(legalBox.Handle, 1, ref si) || si.nPage == 0) return true;
+        return si.nPos + si.nPage - 1 >= si.nMax;
+    }
+
+    void Legal(int step, string title, string file, string text, string btn, Action go)
+    {
+        int y = Begin(step, title, null), x = Look.S(28);
+        bool last = step == 3;
+        legalMissing = false;
+        if (file != null)
+        {
+            string p = Path.Combine(root, file);
+            if (File.Exists(p)) text = Clean(File.ReadAllText(p, Encoding.UTF8)); else { text = "Missing file: " + file + "\r\nSetup can't continue without it. Download Setup again."; legalMissing = true; }
+        }
+        var box = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.None, BackColor = Look.Panel, ForeColor = Look.Text, Font = Look.Body, Text = text, TabStop = false };
+        var wrap = new Panel { BackColor = Look.Panel, Size = new Size(Wide, page.Height - y - Look.S(last ? 82 : 52)), Padding = new Padding(Look.S(14), Look.S(12), Look.S(4), Look.S(12)) };
+        box.Dock = DockStyle.Fill; wrap.Controls.Add(box); Put(wrap, x, y);
+        legalBox = box; atEnd = false;
+        legalHint = new Label { Text = "Scroll to the end to continue.", ForeColor = Look.Faint, AutoSize = true };
+        Put(legalHint, x, page.Height - Look.S(last ? 70 : 38));
+        if (last) { agree.Checked = false; Put(agree, x, page.Height - Look.S(38)); }
+        page.ResumeLayout();
+        try { SetWindowTheme(box.Handle, "DarkMode_Explorer", null); } catch { }
+        Buttons("Cancel", btn, false, go);
+        if (legalTimer == null)
+        {
+            legalTimer = new Timer { Interval = 150 };
+            legalTimer.Tick += delegate
+            {
+                if (stage > 3 || legalHint == null) { legalTimer.Stop(); return; }
+                if (!legalMissing && AtEnd()) atEnd = true;
+                bool ok = atEnd && !legalMissing && (stage != 3 || agree.Checked);
+                next.Enabled = ok;
+                legalHint.Text = legalMissing ? "A required file is missing." : !atEnd ? "Scroll to the end to continue." : (stage == 3 && !agree.Checked) ? "Tick the box to continue." : "You can continue.";
+                legalHint.ForeColor = ok ? Look.Accent : Look.Faint;
+            };
+        }
+        legalTimer.Start();
+        box.Select(0, 0);
+    }
+
+    void Terms() { Legal(0, "Terms of Use", "TERMS.md", null, "I accept", Licence); }
+    void Licence() { Legal(1, "License", "LICENSE", null, "I accept", Notices); }
+    void Notices() { Legal(2, "Third-party notices", "THIRD-PARTY-NOTICES.md", null, "I accept", Agreement); }
+    void Agreement() { Legal(3, "Final notice", null, NoticeText, "I agree", Scan); }
 
     void Scan()
     {
-        int y = Begin(1, "Checking your PC", "This takes a few seconds.");
+        int y = Begin(4, "Checking your PC", "This takes a few seconds.");
         var b = new Bar { Size = new Size(Wide, Look.S(3)) }; Put(b, Look.S(28), y); b.Set(-1, Look.Accent);
         page.ResumeLayout();
         Buttons("Cancel", "Install", false, null);
@@ -251,7 +316,7 @@ class Setup : Form
 
     void Choose()
     {
-        int x = Look.S(28), y = Begin(1, "Your PC", null);
+        int x = Look.S(28), y = Begin(4, "Your PC", null);
         string gpu = Str(scan, "gpu");
         var spec = new[] { new[] { "GPU", gpu == "" ? "None found" : gpu + ", " + scan["vram"] + " GB" }, new[] { "Memory", scan["ram"] + " GB" }, new[] { "CPU", Str(scan, "cpu") }, new[] { "Free space", scan["free"] + " GB on " + scan["drive"] } };
         foreach (var s in spec)
@@ -294,7 +359,7 @@ class Setup : Form
 
     void Totals()
     {
-        if (diskNote == null || scan == null || stage != 1) return;
+        if (diskNote == null || scan == null || stage != 4) return;
         double gb = 1.5 + (vm.Checked ? 2 : 0) + ((bool)scan["ollama"] ? 0 : 6);       // app + packages, VM, Ollama
         foreach (var rb in tierBtns) rb.Enabled = std.Checked || abl.Checked;
         for (int i = 0; i < tierBtns.Count; i++) if (tierBtns[i].Checked) { var t = (Dictionary<string, object>)tiers[i]; gb += (abl.Checked ? Num(t, "ablGb") : 0) + (std.Checked ? Num(t, "stdGb") : 0); }
@@ -317,7 +382,7 @@ class Setup : Form
 #if SELFTEST
         want = new List<string>(Environment.GetEnvironmentVariable("ELLIS_MODELS").Split(','));
 #endif
-        int x = Look.S(28), y = Begin(2, "Installing", null);
+        int x = Look.S(28), y = Begin(5, "Installing", null);
         rows.Clear();
         AddRow("ollama", "Ollama (runs the models)", ref y); AddRow("app", "EllisLM", ref y); AddRow("voice", "Dictation", ref y);
         for (int i = 0; i < want.Count; i++) AddRow("model" + i, Nice(want[i]), ref y);
@@ -335,7 +400,7 @@ class Setup : Form
     void Failed(string text, Action again)
     {
         foreach (var r in rows.Values) if (r.State == "run") r.Set("fail", "Stopped");
-        if (stage == 1) { int y = Begin(1, "Something went wrong", null); status = new Label { Bounds = new Rectangle(0, 0, Wide, Look.S(80)) }; Put(status, Look.S(28), y); page.ResumeLayout(); }
+        if (stage == 4) { int y = Begin(4, "Something went wrong", null); status = new Label { Bounds = new Rectangle(0, 0, Wide, Look.S(80)) }; Put(status, Look.S(28), y); page.ResumeLayout(); }
         status.ForeColor = Look.Err; status.Text = text;
         copy.Visible = true; Buttons("Close", "Try again", true, again);
     }
@@ -343,7 +408,7 @@ class Setup : Form
     void Done()
     {
         bool warn = false; foreach (var r in rows.Values) warn |= r.State == "warn";
-        int y = Begin(3, "EllisLM is installed", "Shortcuts are on your Desktop and in the Start menu."), x = Look.S(28);
+        int y = Begin(6, "EllisLM is installed", "Shortcuts are on your Desktop and in the Start menu."), x = Look.S(28);
         y += Look.S(4);
         Put(new Label { Text = "The first message takes longer while the model loads into memory.", ForeColor = Look.Dim, AutoSize = true }, x, y); y += Look.S(30);
         if (warn) { Put(new Label { Text = "One optional part didn't finish. Run Setup again later to retry it.", ForeColor = Look.Warn, AutoSize = true }, x, y); y += Look.S(30); }
@@ -396,7 +461,7 @@ class Setup : Form
 
     void OnClosingAsk(object s, FormClosingEventArgs e)
     {
-        if (running && stage == 2)
+        if (running && stage == 5)
         {
             if (e.CloseReason == CloseReason.UserClosing && MessageBox.Show(this, "Stop installing?\n\nDownloads that finished are kept. Run Setup again to continue.", "EllisLM Setup", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) { e.Cancel = true; return; }
         }
@@ -419,7 +484,7 @@ class Setup : Form
 #if SELFTEST
     // Test build only (never shipped): clicks through by itself and saves a picture of every page.
     readonly string shots = Environment.GetEnvironmentVariable("ELLIS_SHOTS");
-    int ticks, last = -1; bool ticked;
+    int ticks, last = -1; readonly bool[] scrolled = new bool[4];
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
@@ -428,11 +493,13 @@ class Setup : Form
         {
             ticks++;
             string key = stage + (next.Enabled ? "b" : "a"); int h = key.GetHashCode();
-            if (h != last || (stage == 2 && ticks % 12 == 0)) { last = h; Shot(key + "-" + ticks.ToString("000")); return; }
-            if (stage == 0 && !ticked) { ticked = true; agree.Checked = true; return; }
-            if (cancelAt != null && stage == 2 && ticks > int.Parse(cancelAt)) { Kill(); Save(); Environment.Exit(5); }
-            if (stage == 2 && next.Enabled) { Save(); Environment.Exit(3); }
-            if (stage == 3) { Save(); Environment.Exit(0); }
+            if (h != last || (stage == 5 && ticks % 12 == 0)) { last = h; Shot(key + "-" + ticks.ToString("000")); return; }
+            if (stage <= 3 && !scrolled[stage]) { scrolled[stage] = true; SendMessage(legalBox.Handle, 0x115, (IntPtr)7, IntPtr.Zero); return; }
+            if (stage == 3 && !agree.Checked) { agree.Checked = true; return; }
+            if (cancelAt != null && stage == 5 && ticks > int.Parse(cancelAt)) { Kill(); Save(); Environment.Exit(5); }
+            if (stage == 5 && next.Enabled) { Save(); Environment.Exit(3); }
+            if (stage == 6) { Save(); Environment.Exit(0); }
+            if (stage == 4 && next.Enabled && Environment.GetEnvironmentVariable("ELLIS_STOP") != null) { Save(); Environment.Exit(0); }
             if (next.Enabled) next.PerformClick();
         };
         t.Start();
