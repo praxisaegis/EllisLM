@@ -9,7 +9,6 @@ Chat with local AI models through Ollama.
 | System | Download | Status |
 |---|---|---|
 | Windows 64-bit | [EllisLM-Windows-x64-Setup.zip](https://github.com/praxisaegis/EllisLM/releases/latest/download/EllisLM-Windows-x64-Setup.zip) | Available |
-| Windows 32-bit | None | Not supported |
 | Windows ARM | | Coming soon |
 | Linux x64 | [EllisLM-Linux-x64.AppImage](https://github.com/praxisaegis/EllisLM/releases/latest/download/EllisLM-Linux-x64.AppImage) | Available |
 | Mac, Apple Silicon | [EllisLM-macOS-AppleSilicon.dmg](https://github.com/praxisaegis/EllisLM/releases/latest/download/EllisLM-macOS-AppleSilicon.dmg) | Beta |
