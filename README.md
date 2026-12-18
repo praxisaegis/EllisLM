@@ -11,8 +11,8 @@ Chat with local AI models through Ollama.
 | Windows 64-bit | [EllisLM-Windows-x64-Setup.zip](https://github.com/praxisaegis/EllisLM/releases/latest/download/EllisLM-Windows-x64-Setup.zip) | Available |
 | Windows 32-bit | None | Not supported |
 | Windows ARM | | Coming soon |
-| Linux x64 | | Coming soon |
-| Mac, Apple Silicon | | Coming soon |
+| Linux x64 | [EllisLM-Linux-x64.AppImage](https://github.com/praxisaegis/EllisLM/releases/latest/download/EllisLM-Linux-x64.AppImage) | Available |
+| Mac, Apple Silicon | [EllisLM-macOS-AppleSilicon.dmg](https://github.com/praxisaegis/EllisLM/releases/latest/download/EllisLM-macOS-AppleSilicon.dmg) | Beta |
 | Mac, Intel | | Coming soon |
 
 ## What it does
@@ -32,9 +32,9 @@ Setup installs Ollama if you don't have it, gives the app its own Python, downlo
 
 If something fails, click *Try again*. Finished downloads are kept. *Copy log* copies the details.
 
-## Linux x64 and Apple Silicon (not released yet)
+## Linux x64 and Apple Silicon
 
-The source is here, but there are no downloads until the packages are tested.
+Verify your download against [SHA256SUMS.txt](https://github.com/praxisaegis/EllisLM/releases/latest/download/SHA256SUMS.txt) before installing.
 
 These packages require internet access on first run. They install a local Python environment, Chromium, offline dictation, and an Ollama model. Setup uses an existing local Ollama service when available. Otherwise it starts Ollama, downloading a user-local copy if needed. Existing model locations stay unchanged. Read all four notices and type **I agree** only if you accept them.
 
