@@ -20,6 +20,11 @@ from features import Features
 import local_tools as local
 from retention import Retention
 import browser_panel
+
+native = None
+if sys.platform in ("darwin", "linux"):
+    import native_desktop as native
+    PY = sys.executable
 RETENTION = Retention(ROOT)
 
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -140,6 +145,17 @@ TOOLS = {
     "vm": [T_LINUX, T_SEARCH, T_FETCH, T_REMEMBER, T_FORGET],
 }
 
+if native:
+    SYSTEM_PC = "\n".join(line for line in SYSTEM_PC.splitlines() if not line.startswith("- run_linux:"))
+    SYSTEM_PC = SYSTEM_PC.replace("Windows PC", native.host.name + " computer").replace(
+        "run_powershell: run a PowerShell", "run_shell: run a " + native.host.shell).replace(
+        "Prefer doing experimental or messy work inside the VM.", "There is no VM. Use host paths.")
+    CORE_TOOLS.add("run_shell")
+    TOOLS["pc"] = [tool("run_shell", "Run a command with " + native.host.shell, {"command": S}, ["command"])] + TOOLS["pc"][2:]
+    for entry in TOOLS["pc"]:
+        spec = entry["function"]
+        spec["description"] = spec["description"].replace("Windows PC", native.host.name + " computer")
+
 # High bar for "risky" on the real PC: destructive, system-level, admin, installs.
 RISKY = [
     r"\bremove-item\b", r"(^|[\s;|&(])(rm|del|erase|rd|rmdir|ri)\s", r"\bclear-(content|recyclebin|disk)\b",
@@ -156,6 +172,10 @@ RISKY = [
 ]
 
 def is_risky(name, args):
+    if native:
+        if name == "run_shell":
+            return native.risky(args)
+        return name in ("write_file", "edit_file", "run_with_secrets", "code_agent")
     if name == "run_powershell":
         cmd = args.get("command", "").lower()
         return any(re.search(p, cmd) for p in RISKY)
@@ -242,6 +262,11 @@ def do_screenshot():
     return base64.b64encode(buf.getvalue()).decode()
 
 def execute(name, args):
+    if native:
+        if name == "run_shell":
+            return run_proc(native.argv(args["command"])), None
+        if name in ("run_linux", "run_powershell"):
+            return "(Unavailable on this platform)", None
     if name in AG.names:
         return AG.run(name, args), None
     """Returns (text, image_b64_or_None)."""
@@ -278,7 +303,7 @@ def execute(name, args):
         try:
             items = []
             for e in sorted(os.scandir(args["path"]), key=lambda e: (not e.is_dir(), e.name.lower())):
-                items.append(e.name + ("\\" if e.is_dir() else f"  ({e.stat().st_size:,} B)"))
+                items.append(e.name + (os.sep if e.is_dir() else f"  ({e.stat().st_size:,} B)"))
             return clip("\n".join(items) or "(empty)"), None
         except Exception as e:
             return f"(error: {e})", None
@@ -500,6 +525,8 @@ SKIP_PROCS = {"ollama", "llama-server", "dwm", "csrss", "explorer", "system", "i
               "shellhost", "systemsettings", "pythonw", "python", "msedge", "msedgewebview2", "claude", "nvcontainer"}
 
 def gpu_hogs():
+    if native:
+        return native.host.gpu()
     ps = ("$c=(Get-Counter '\\GPU Process Memory(*)\\Dedicated Usage' -ErrorAction SilentlyContinue).CounterSamples;"
           "$c | ? CookedValue -gt 50MB | % { if($_.InstanceName -match 'pid_(\\d+)_'){ $p=Get-Process -Id $matches[1] -ErrorAction SilentlyContinue;"
           " if($p){ '{0}|{1}|{2}' -f $p.ProcessName,$p.Id,[math]::Round($_.CookedValue/1MB) } } }")
@@ -520,6 +547,8 @@ def gpu_hogs():
     return {"hogs": hogs, "total_mb": total}
 
 def close_app(name):
+    if native:
+        return native.close_app(name)
     safe = re.sub(r"[^\w .-]", "", name)
     subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Process -Name '" + safe + "' | Stop-Process"],
                    capture_output=True, timeout=30, creationflags=NOWIN)
@@ -627,6 +656,8 @@ def run_turn(chat, user_text, images, think, emit):
             CTX.running.discard(chat["id"])
 
 def _run_turn(chat, user_text, images, think, emit):
+    if native and chat.get("mode") != "pc":
+        raise ValueError("VM chats require Windows")
     stop = STOPS.setdefault(chat["id"], threading.Event())
     stop.clear()
     if user_text is not None:                 # None = resume an interrupted turn (no new user message)
@@ -840,8 +871,13 @@ class H(BaseHTTPRequestHandler):
                   "/retention.js": ("retention.js", "text/javascript; charset=utf-8")}
         if p in ("/", "/index.html") or p in STATIC:
             fn, ctype = STATIC.get(p, ("ui.html", "text/html; charset=utf-8"))
+            if native and fn == "panel.js":
+                fn = "desktop.js"
             with open(os.path.join(APP, fn), "rb") as f:
                 b = f.read()
+            if native and fn in ("ui.html", "connect.js"):
+                b = b.replace(b"run_powershell", b"run_shell").replace(b"PowerShell", native.host.shell.encode())
+                b = b.replace(b"Windows default", b"System default").replace(b"your Windows account", b"the system keyring")
             self.send_response(200)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(b)))
@@ -951,6 +987,11 @@ class H(BaseHTTPRequestHandler):
             emit = self.stream()
             stop = STOPS.setdefault(chat["id"],threading.Event())
             stop.clear()
+            if native:
+                d["mode"] = "pc"
+                if chat.get("mode") == "vm" and chat["messages"]:
+                    emit({"type": "error", "text": "VM chats require Windows"})
+                    return
             first_turn = not chat["messages"]
             auto = first_turn and d.get("mode","auto") not in ("pc","vm")
             interrupt_preload(requested=d.get("model") or CFG["model"])
@@ -1079,6 +1120,8 @@ class H(BaseHTTPRequestHandler):
             self.send_json({"ok": True})
         elif p == "/api/external":
             d = json.loads(self.body())
+            if native and d.get("mode", "pc") != "pc":
+                return self.send_json({"error": "Only PC mode is available"}, 400)
             chat = load_chat(d.get("chat_id") or ("ext-" + uuid.uuid4().hex[:8]))
             chat.update(external=True, mode=d.get("mode", chat.get("mode", "pc")), model=d.get("model") or chat.get("model") or CFG["model"], tools="all")
             if not chat.get("title") or chat["title"] == "New chat":
@@ -1155,6 +1198,8 @@ class H(BaseHTTPRequestHandler):
                 self.send_json({"ok": True})
             except Exception as e:
                 self.send_json({"error": str(e)}, 500)
+        elif native and p.startswith("/api/vm/"):
+            self.send_json({"error": "VM mode requires Windows"}, 404)
         elif p == "/api/vm/watch":
             vm_watch(); self.send_json({"ok": True})
         elif p == "/api/vm/terminal":
@@ -1268,6 +1313,8 @@ def main():
     try:
         srv = ThreadingHTTPServer(("127.0.0.1", port), H)
     except OSError:
+        if native:
+            raise RuntimeError("EllisLM port already in use")
         srv = None  # already running: just open another window
     if srv:
         threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -1277,6 +1324,8 @@ def main():
         import webview
     except Exception:
         webview = None
+    if native and webview is None:
+        raise RuntimeError("Missing desktop dependencies. Run the installer again.")
     if webview is None:
         if srv:
             win = open_edge_window(url); win.wait()
@@ -1286,6 +1335,14 @@ def main():
             open_edge_window(url)
         return
     w, h = CFG.get("window_size", [1280, 860])
+    if native:
+        try:
+            native.window(webview, url, local.choose_files, ROOT, (w, h))
+        finally:
+            if srv:
+                close_models()
+                srv.shutdown()
+        return
     api = WindowApi()
     win = webview.create_window("EllisLM", url, width=w, height=h, min_size=(720, 480), frameless=True,
                                 easy_drag=False, text_select=True, background_color="#141312", js_api=api)

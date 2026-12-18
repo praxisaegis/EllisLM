@@ -1,0 +1,17 @@
+# Native desktop dependencies. The Windows lock remains separate.
+pywebview==6.2.1
+psutil==7.2.2
+pillow==13.0.0
+playwright==1.66.0
+pypdf==7.4.1
+ddgs==9.16.1
+cryptography==51.0.1
+keyring>=25,<27
+SecretStorage>=3.3; sys_platform == "linux"
+google-api-python-client==2.204.1
+google-auth-oauthlib==1.6.0
+faster-whisper==1.2.1
+vosk==0.3.45; sys_platform == "linux"
+vosk==0.3.44; sys_platform == "darwin"
+proxy_tools==0.1.0
+srt==3.5.3

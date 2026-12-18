@@ -1,0 +1,78 @@
+name: EllisLM desktop packages
+on:
+  workflow_dispatch:
+  push:
+    branches: [ports/linux-macos]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, target: linux}
+          - {os: macos-15, target: mac}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Ubuntu dependencies
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y squashfs-tools python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1 zstd libnotify-bin xvfb xauth dbus-x11
+      - name: Build package
+        run: |
+          python ports/package.py ${{ matrix.target }}
+          cd dist
+          shasum -a 256 -c SHA256SUMS.txt
+      - name: Install and test AppImage
+        if: matrix.target == 'linux'
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/ellis-data"
+          dist/EllisLM-Linux-x64.AppImage --appimage-extract-and-run --ci
+          base="$XDG_DATA_HOME/ellis-lm"
+          "$base/venv/bin/python" -m playwright install-deps chromium
+          dbus-run-session -- xvfb-run -a "$base/venv/bin/python" ports/smoke.py "$base"
+      - name: Install and test unsigned Apple Silicon beta
+        if: matrix.target == 'mac'
+        run: |
+          test "$(uname -m)" = arm64
+          disk="$RUNNER_TEMP/test-disk"
+          hdiutil attach -readonly -nobrowse -mountpoint "$disk" dist/EllisLM-macOS-AppleSilicon.dmg
+          trap 'hdiutil detach "$disk"' EXIT
+          /bin/bash "$disk/Install EllisLM.command" --ci
+          base="$HOME/Library/Application Support/EllisLM"
+          "$base/venv/bin/python" ports/smoke.py "$base"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+  checksums:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tested-*
+          path: artifacts
+      - name: Verify both archives and combine their checksums
+        run: |
+          mkdir release
+          for folder in artifacts/tested-*; do
+            (cd "$folder" && sha256sum -c SHA256SUMS.txt)
+            cat "$folder/SHA256SUMS.txt" >> release/SHA256SUMS.txt
+          done
+          cp artifacts/tested-linux/*.AppImage artifacts/tested-mac/*.dmg release/
+          (cd release && sha256sum -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-release-candidates
+          path: release/

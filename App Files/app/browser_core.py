@@ -56,7 +56,7 @@ class Browser:
             from playwright.sync_api import sync_playwright
             self.pw = sync_playwright().start()
         self.ctx = self.pw.chromium.launch_persistent_context(
-            PROFILE, channel="msedge", headless=False, no_viewport=True,
+            PROFILE, channel="msedge" if os.name == "nt" else None, headless=False, no_viewport=True,
             args=["--start-maximized", "--disable-features=Translate"])
         self.ctx.on("page", self._new_tab)       # follow links that open new tabs
         self.page = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
