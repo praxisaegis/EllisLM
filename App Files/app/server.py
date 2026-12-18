@@ -847,6 +847,13 @@ class H(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(b)))
             self.end_headers()
             self.wfile.write(b)
+        elif p == "/api/loaded":
+            try:
+                have = [x.get("name") for x in ollama_get("/api/ps", 3).get("models", [])]
+            except Exception:
+                have = []
+            busy = set(local._warming) | {h.get("model") for h in list(ACTIVE.values()) if not h.get("started")}
+            self.send_json({"loaded": have, "loading": sorted(x for x in busy if x)})
         elif p == "/api/retention":
             self.send_json({"choice": RETENTION.choice})
         elif p == "/api/chats":

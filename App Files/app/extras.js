@@ -258,3 +258,26 @@
     tick(); setInterval(tick, 2000);
   }
 })();
+
+/* ================= model state: Loaded / Loading / Unloaded ================= */
+(function () {
+  const pick = document.querySelector('.picker');
+  if (!pick) return;
+  const el = document.createElement('span');
+  el.id = 'mstate';
+  pick.insertAdjacentElement('afterend', el);
+  let last = '';
+  async function tick() {
+    if (document.hidden) return;
+    try {
+      const r = await fetch('/api/loaded').then(r => r.json());
+      const m = (typeof S !== 'undefined' && S.model) || '';
+      const st = !m ? '' : r.loading.includes(m) ? 'loading' : r.loaded.includes(m) ? 'loaded' : 'unloaded';
+      if (st === last) return;
+      last = st;
+      el.className = st;
+      el.textContent = st ? st[0].toUpperCase() + st.slice(1) : '';
+    } catch (e) { }
+  }
+  tick(); setInterval(tick, 2000);
+})();

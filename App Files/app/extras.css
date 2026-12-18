@@ -95,3 +95,14 @@ html:not(.desktop) .rz,.maxed .rz{display:none}
 @media(max-width:1120px){.desktop #top{gap:6px}.desktop #top .wc{margin-left:2px}.desktop #top .wc button{width:33px}.desktop #top .seg button{padding-inline:6px}.desktop #mbtn .quality{display:none}.desktop #top .fx-topbtn+.fx-topbtn{margin-left:-2px}}
 @media(max-width:960px){.desktop #top .seg svg{display:none}.desktop #top #mbtn{max-width:187px}}
 @media(max-width:580px){#comp .fx-presetwrap .choice-btn{max-width:96px}.desktop #top .wc button{width:27px}#top .seg button{padding-inline:5px}.desktop #top .picker{min-width:0}.desktop #top .picker #mbtn{max-width:100%}}
+
+/* model state */
+#mstate{font:11px var(--mono);color:var(--faint);display:flex;align-items:center;gap:6px;white-space:nowrap}
+#mstate:empty{display:none}
+#mstate::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--faint);flex:none}
+#mstate.loaded{color:var(--text)}
+#mstate.loaded::before{background:#3fb950}
+#mstate.loading{color:var(--text)}
+#mstate.loading::before{background:#d29922;animation:msp 1s ease-in-out infinite}
+@keyframes msp{50%{opacity:.25}}
+@media(max-width:450px){#mstate{display:none}}
