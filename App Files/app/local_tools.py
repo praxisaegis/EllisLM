@@ -15,8 +15,31 @@ except (OSError, ValueError):
 _sizes = {}
 _warming = {}
 
-def options(cfg):
-    return {"num_ctx": cfg["num_ctx"], "num_thread": CORES if cfg.get("boost", True) else max(1, CORES-4)}
+def model_gb(model):
+    """Download size in GB, or a guess from the parameter count in the name when the size isn't known yet."""
+    mb = _sizes.get(model, 0)
+    if mb:
+        return mb / 1000
+    m = re.search(r"(\d+(?:\.\d+)?)\s*b\b", (model or "").lower().replace(":", " ").replace("-", " ").replace("_", " "))
+    return float(m.group(1)) * .6 if m else 0
+
+def ctx_for(cfg, model=None):
+    """Context window for this model. Small models are cheap to run, so they get a bigger window; big ones get a smaller one.
+    The 'Context window' setting is the middle tier. Turn this off with ctx_auto = false."""
+    base = int(cfg["num_ctx"])
+    gb = model_gb(model) if model else 0
+    if not model or not gb or not cfg.get("ctx_auto", True):
+        return base
+    if gb <= 3:
+        return max(base, 32768)
+    if gb <= 5:
+        return max(base, 24576)
+    if gb <= 9:
+        return base
+    return min(base, 12288)
+
+def options(cfg, model=None):
+    return {"num_ctx": ctx_for(cfg, model), "num_thread": CORES if cfg.get("boost", True) else max(1, CORES-4)}
 
 def sizes(models):
     for m in models:
@@ -88,7 +111,7 @@ def route(cfg, text, model, opener=None):
     messages = [{"role":"system","content":prompt},{"role":"user","content":text[:6000] or "Describe my attached image."}]
     body = dict(model=model,messages=messages,think=False,stream=False,
                 format={"type":"string","enum":["PC","VM"]},
-                options={**options(cfg),"temperature":0,"num_predict":8},keep_alive=cfg.get("keep_alive",-1))
+                options={**options(cfg,model),"temperature":0,"num_predict":8},keep_alive=cfg.get("keep_alive",-1))
     req = urllib.request.Request(cfg["ollama_url"]+"/api/chat",data=json.dumps(body).encode(),headers={"Content-Type":"application/json"})
     with (opener(body) if opener else urllib.request.urlopen(req,timeout=240)) as r:
         result=json.load(r)

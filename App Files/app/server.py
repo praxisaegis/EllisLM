@@ -36,6 +36,7 @@ DEFAULT_CONFIG = {
     "ollama_url": "http://127.0.0.1:11434",
     "port": 8765,
     "num_ctx": 16384,
+    "ctx_auto": True,
     "ctx_ask_pct": 80,
     "boost": True,
     "vm_name": "LocalAI-VM",
@@ -75,10 +76,15 @@ CORE_TOOLS = {"run_powershell", "run_linux", "read_file", "write_file", "edit_fi
 DEFAULT_GROUPS = {g["id"] for g in TOOL_GROUPS if g["default"]}
 
 NEEDS_TOOLS = re.compile(
-    r"\b(file|files|folder|directory|path|run|runs|running|execute|command|script|install|download|upload|search|google|look ?up|"
-    r"latest|news|web|website|url|screenshot|screen|open|delete|remove|rename|move|copy|create|write|edit|read|list|check|find|"
-    r"fix|build|compile|test|git|pip|npm|powershell|terminal|shell|vm|linux|ubuntu|code|weather|price|current|version|"
-    r"folder|desktop|drive|save|launch|start|stop|kill|process|disk|memory|ram|gpu|cpu)\b|[A-Za-z]:\\|https?://|```", re.I)
+    r"\b(files?|folders?|directory|path|paths|run|runs|running|execute|command|script|scripts|install|uninstall|update|upgrade|download|upload|"
+    r"search|google|look ?up|latest|news|web|website|webpage|page|url|link|screenshot|screen|open|delete|remove|rename|move|copy|paste|"
+    r"create|make|write|edit|read|list|check|find|fix|build|compile|test|debug|git|github|pip|npm|powershell|terminal|shell|bash|vm|linux|ubuntu|windows|"
+    r"code|python|java|javascript|typescript|html|css|json|csv|xml|yaml|sql|api|key|token|server|port|network|wifi|ip|ping|usb|device|driver|"
+    r"weather|price|prices|current|version|desktop|drive|save|launch|start|stop|kill|process|disk|memory|ram|gpu|cpu|vram|backup|restore|clean|scan|monitor|"
+    r"zip|unzip|pdf|excel|sheet|sheets|doc|docs|spreadsheet|image|photo|picture|video|audio|log|logs|error|errors|crash|"
+    r"email|emails|mail|gmail|inbox|calendar|invite|draft|reply|send|schedule|remind|reminder|reminders|"
+    r"cad|onshape|stl|dxf|step|3d|print|sketch|extrude|assembly|"
+    r"browse|browser|tab|tabs|click|login|signin|app|apps|program|install|plugin|skill|agent|research)\b|[A-Za-z]:\\|https?://|```|\.[a-z0-9]{2,4}\b", re.I)
 
 def wants_tools(chat, text):
     """Does this turn need the tool list? Plain talk doesn't, and the tool list costs about 1,000 tokens."""
@@ -89,10 +95,12 @@ def wants_tools(chat, text):
     return any(m.get("role") == "tool" for m in chat["messages"][-12:])   # a tool job is under way
 
 SUGGEST = {
-    "browser": (re.compile(r"\b(browse|browser|click|log ?in|sign ?in|fill (out|in)|web ?app)\b", re.I), "the Browser"),
-    "google": (re.compile(r"\b(gmail|e-?mail|inbox|google (docs?|sheets?|drive|calendar)|spreadsheet)\b", re.I), "Email & Google"),
-    "schedule": (re.compile(r"\b(schedule|remind me|every (day|morning|week|hour)|recurring|cron)\b", re.I), "Scheduled tasks"),
-    "onshape": (re.compile(r"\bonshape\b", re.I), "Onshape CAD"),
+    "browser": (re.compile(r"\b(browse|browser|click|clicks|log ?in|sign ?in|fill (out|in)|web ?app|scrape|tabs?|checkout|add to cart)\b", re.I), "the Browser"),
+    "google": (re.compile(r"\b(gmail|e-?mails?|inbox|calendar|invite|google (docs?|sheets?|drive|calendar)|spreadsheets?|my drive)\b", re.I), "Email & Google"),
+    "schedule": (re.compile(r"\b(schedule|remind me|reminders?|every (day|morning|night|week|hour|minute)|daily|weekly|nightly|recurring|cron|timer|at \d{1,2}(:\d\d)? ?(am|pm))\b", re.I), "Scheduled tasks"),
+    "onshape": (re.compile(r"\b(onshape|cad|stl|dxf|3d model|assembly|part studio|extrude|sketch(es)?)\b", re.I), "Onshape CAD"),
+    "apis": (re.compile(r"\b(api keys?|tokens?|secrets?|credentials|webhooks?|http request)\b", re.I), "Secrets & APIs"),
+    "agents": (re.compile(r"\b(sub-?agents?|delegate|in parallel|deep research|research (this|it|that))\b", re.I), "Agents (delegate)"),
 }
 
 def suggest_groups(chat, text, enabled, emit):
@@ -462,7 +470,7 @@ def load_model(model, holder=None):
         h = {} if holder is None else holder
         WARMING.append(h)
         try:
-            body = {"model": model, "stream":False, "keep_alive":CFG.get("keep_alive",-1), "options":local.options(CFG)}
+            body = {"model": model, "stream":False, "keep_alive":CFG.get("keep_alive",-1), "options":local.options(CFG,model)}
             conn,r=open_ollama("/api/generate",body,h)
             with r:
                 result = json.load(r)
@@ -668,7 +676,7 @@ def ask_approval(emit, name, args):
 
 def ollama_stream(model, messages, tools, think, holder=None):
     body = {"model": model, "messages": messages, "tools": tools, "stream": True,
-            "think": bool(think), "keep_alive": CFG.get("keep_alive", "30m"), "options": local.options(CFG)}
+            "think": bool(think), "keep_alive": CFG.get("keep_alive", "30m"), "options": local.options(CFG, model)}
     conn, r = open_ollama("/api/chat", body, holder)
     with r:
         for line in r:
@@ -765,7 +773,7 @@ def _run_turn(chat, user_text, images, think, emit):
                 if chunk.get("done"):
                     final = chunk
                     # a truncated prompt would skew the bytes-per-token figure
-                    local.measure(model,chunk,estimate if estimate["tokens"] < CFG["num_ctx"] * .9 else None)
+                    local.measure(model,chunk,estimate if estimate["tokens"] < local.ctx_for(CFG, model) * .9 else None)
                 if first:
                     emit({"type": "loaded"}); first = False
                 if stop.is_set():
@@ -845,7 +853,7 @@ def transcribe(audio_bytes, prompt="", language=None):
         return " ".join(s.text.strip() for s in segs).strip()
 
 # Settings the app can change (stored in config.json)
-EDITABLE = {"startup_models": startup_choices, "boost": bool, "model": str, "num_ctx": int, "ctx_ask_pct": int, "whisper_model": str, "command_timeout": int, "max_tool_output": int}
+EDITABLE = {"startup_models": startup_choices, "boost": bool, "model": str, "num_ctx": int, "ctx_auto": bool, "ctx_ask_pct": int, "whisper_model": str, "command_timeout": int, "max_tool_output": int}
 
 def save_settings(d):
     for k, typ in EDITABLE.items():

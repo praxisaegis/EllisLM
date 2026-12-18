@@ -115,7 +115,7 @@ class Context:
             chat["ctx"] = {"tokens": n + self.est_msgs(chat["messages"][-1:], chat.get("model")), "n": len(chat["messages"])}
 
     def usage(self, chat, base=None):
-        model, limit, msgs = chat.get("model"), int(self.srv.CFG["num_ctx"]), chat["messages"]
+        model, limit, msgs = chat.get("model"), int(self.srv.local.ctx_for(self.srv.CFG, chat.get("model"))), chat["messages"]
         if not msgs:
             return {"tokens": 0, "limit": limit, "pct": 0}
         if base is None:
@@ -166,7 +166,7 @@ class Context:
         stop = s.STOPS.setdefault(chat["id"], threading.Event())
         holder = s.ACTIVE[chat["id"]] = {"conn": None, "model": chat["model"], "started": False}
         req = {"model": chat["model"], "stream": True, "think": False, "keep_alive": s.CFG.get("keep_alive", -1),
-               "options": {**s.local.options(s.CFG), "temperature": 0.2, "num_predict": 1500},   # same num_ctx, so the model isn't reloaded
+               "options": {**s.local.options(s.CFG, chat["model"]), "temperature": 0.2, "num_predict": 1500},   # same num_ctx, so the model isn't reloaded
                "messages": [{"role": "system", "content": task}, {"role": "user", "content": body}]}
         text = ""
         try:
@@ -198,7 +198,7 @@ class Context:
 
     def digest(self, chat, msgs, task, emit):
         """Summarize msgs. If they don't fit in one prompt, go through them in parts, carrying notes forward."""
-        room = int((self.srv.CFG["num_ctx"] - 2600) * 2.8)      # characters per part, leaving space for notes and the answer
+        room = int((self.srv.local.ctx_for(self.srv.CFG, chat.get("model")) - 2600) * 2.8)      # characters per part, leaving space for notes and the answer
         room = max(6000, room - 4000)
         notes = (chat.get("compact") or {}).get("summary", "")
         parts, cur = [], ""
@@ -221,7 +221,7 @@ class Context:
         """Index of the first message to keep, and the request to repeat if the cut lands inside a turn."""
         msgs, model = chat["messages"], chat.get("model")
         low = (chat.get("compact") or {}).get("upto", 0)
-        budget = self.srv.CFG["num_ctx"] * KEEP_SHARE
+        budget = self.srv.local.ctx_for(self.srv.CFG, model) * KEEP_SHARE
         starts = [i for i in range(low, len(msgs)) if msgs[i]["role"] == "user" and not msgs[i].get("auto")]
         cut = None
         for i in reversed(starts[-KEEP_TURNS:]):
