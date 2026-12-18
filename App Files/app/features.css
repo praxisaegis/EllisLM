@@ -1,0 +1,41 @@
+/* AI App add-on features. Uses ui.html's CSS variables, with fallbacks. */
+.fx-search{margin:2px 12px 6px;background:var(--bg,#141312);border:1px solid var(--line,#2f2c28);border-radius:8px;padding:6px 10px;color:var(--text,#ece4d6);font:13px var(--body,sans-serif);outline:0;width:calc(100% - 24px)}
+.fx-search:focus{border-color:#6b5228}
+.fx-hit .t small{display:block;color:var(--faint,#6e675d);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx-topbtn{background:var(--panel2,#23211e);border:1px solid var(--line,#2f2c28);border-radius:8px;width:32px;height:32px;display:grid;place-items:center;color:var(--dim,#a39a8c);padding:0}
+.fx-topbtn:hover{color:var(--text,#ece4d6);border-color:var(--line2,#3d3934)}
+.fx-files{display:flex;flex-wrap:wrap;gap:6px}
+.fx-files:not(:empty){margin-bottom:8px}
+.fx-chip{display:inline-flex;align-items:center;gap:6px;background:var(--panel2,#23211e);border:1px solid var(--line,#2f2c28);border-radius:8px;padding:4px 6px 4px 9px;font-size:12.5px;color:var(--text,#ece4d6)}
+.fx-chip i{font-style:normal;color:var(--faint,#6e675d);font-size:11.5px}
+.fx-chip svg{color:var(--amber,#ffb547)}
+.fx-chip button{background:none;border:0;color:var(--faint,#6e675d);padding:0 2px;cursor:pointer}
+.fx-chip button:hover{color:var(--err,#ff7a6b)}
+.fx-chip.busy i{color:var(--warn,#f2c94c)}.fx-chip.err{border-color:var(--err,#ff7a6b)}.fx-chip.err i{color:var(--err,#ff7a6b)}
+.fx-presetwrap{display:flex;align-items:center;gap:7px}
+.fx-preset{background:var(--panel,#1b1a18);border:1px solid var(--line,#2f2c28);border-radius:6px;color:var(--text,#ece4d6);font:11.5px var(--body,sans-serif);padding:2px 4px;outline:0}
+.fx-cmp{position:fixed;inset:0;background:#0009;display:none;place-items:center;z-index:45}
+.fx-cmp.open{display:grid}
+.fx-cmpbox{width:min(1200px,96vw);height:min(760px,92vh);background:var(--panel,#1b1a18);border:1px solid var(--line2,#3d3934);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 70px #000a}
+.fx-cmphead{display:flex;align-items:baseline;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line,#2f2c28)}
+.fx-cmphead b{font:600 15px var(--disp,sans-serif)}.fx-cmphead span{color:var(--faint,#6e675d);font-size:12.5px;flex:1}
+.fx-x{background:none;border:0;color:var(--faint,#6e675d);font-size:15px;cursor:pointer}
+.fx-cols{flex:1;display:grid;grid-template-columns:1fr 1fr;min-height:0}
+.fx-col{display:flex;flex-direction:column;min-height:0;padding:12px 16px}
+.fx-col+.fx-col{border-left:1px solid var(--line,#2f2c28)}
+.fx-col select{background:var(--bg,#141312);border:1px solid var(--line2,#3d3934);border-radius:8px;padding:7px 10px;color:var(--text,#ece4d6);outline:0}
+.fx-out{flex:1;overflow:auto;padding:12px 2px;font-size:14px;line-height:1.6}
+.fx-out p{margin:0 0 10px}.fx-out pre{background:#0f0e0d;border:1px solid var(--line,#2f2c28);border-radius:10px;padding:10px 12px;overflow:auto;font:12.5px var(--mono,monospace)}
+.fx-out code{font:12.5px var(--mono,monospace)}.fx-out .cp{display:none}
+.fx-st{font:12px var(--mono,monospace);color:var(--faint,#6e675d)}
+.fx-cmpin{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line,#2f2c28)}
+.fx-cmpin textarea{flex:1;resize:none;background:var(--bg,#141312);border:1px solid var(--line2,#3d3934);border-radius:10px;padding:8px 10px;color:var(--text,#ece4d6);font:14px var(--body,sans-serif);outline:0}
+.fx-memrow,.fx-prerow{display:grid;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,#2f2c28)}
+.fx-memrow{grid-template-columns:1fr auto}
+.fx-prerow{grid-template-columns:160px 1fr auto;align-items:start}
+.fx-memrow input,.fx-prerow input,.fx-prerow textarea,.fx-memin{background:var(--bg,#141312);border:1px solid var(--line2,#3d3934);border-radius:8px;padding:7px 10px;color:var(--text,#ece4d6);font:13px var(--body,sans-serif);outline:0;width:100%;resize:vertical}
+.fx-memin{flex:1}
+.fx-prerow input:disabled,.fx-prerow textarea:disabled{opacity:.5}
+pre .fx-add{color:#7fcf98;background:#7fcf9814;display:inline-block;width:100%}
+pre .fx-del{color:#ff7a6b;background:#ff7a6b14;display:inline-block;width:100%}
+pre .fx-hunk{color:var(--vm,#6cc6dc)}

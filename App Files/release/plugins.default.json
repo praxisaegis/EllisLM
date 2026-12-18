@@ -1,0 +1,6 @@
+{
+  "browser": {
+    "repo": "built-in (AI's own browser)",
+    "enabled": true
+  }
+}
