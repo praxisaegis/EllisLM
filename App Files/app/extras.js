@@ -66,22 +66,59 @@
   const ctx=cv.getContext('2d'),tau=2*Math.PI,{sin,cos}=Math;
   let W,H,t=0,last=0,raf=0,ink,steps,waveSteps;
   const paused=()=>document.hidden||still()||root.dataset.art==='off'||root.dataset.backdrop==='off';
+  /* A pool of closed parametric curves. Each fills X,Y (about -1..1) for angle z; d spreads the lines apart, a slowly drifts the shape. */
+  let X=0,Y=0;
+  const K=[
+    (z,d,a)=>{X=sin(3*z+d+a*.4);Y=.78*sin(2*z+.25*sin(a)+d*.23)},                                   // lissajous 3:2
+    (z,d,a)=>{const r=.57+.39*cos(5*z+d+a*.65);X=r*cos(z);Y=r*sin(z)},                               // wavy ring
+    (z,d,a)=>{X=.72*cos(z)+.32*cos(6*z+d+a);Y=.72*sin(z)-.32*sin(6*z+d+a)},                          // spirograph
+    (z,d,a)=>{X=sin(5*z+d);Y=sin(4*z+a*.3)},                                                         // lissajous 5:4
+    (z,d,a)=>{X=sin(2*z+d);Y=.9*sin(3*z+a*.35)},                                                     // lissajous 2:3
+    (z,d,a)=>{const r=cos(3*z+d*.5+a*.3);X=r*cos(z);Y=r*sin(z)},                                     // three-petal rose
+    (z,d,a)=>{const r=cos(4*z+d*.5+a*.3);X=r*cos(z);Y=r*sin(z)},                                     // eight-petal rose
+    (z,d,a)=>{const r=.45+.5*cos(z+d*.4+a*.2);X=r*cos(z)*1.1;Y=r*sin(z)},                            // limacon
+    (z,d,a)=>{X=.78*cos(z)-.22*cos(3*z+d+a*.4);Y=.78*sin(z)-.22*sin(3*z+d+a*.4)},                   // epicycloid
+    (z,d,a)=>{X=(sin(z)+2*sin(2*z+d*.6))/3;Y=(cos(z)-2*cos(2*z+d*.6))/3*1.2},                       // trefoil
+    (z,d,a)=>{const m=2+cos(3*z+d*.4+a*.2);X=cos(2*z)*m/3;Y=sin(2*z)*m/3},                           // torus knot
+    (z,d,a)=>{X=.62*cos(z)+.26*cos(7*z+d)+.12*cos(13*z+a);Y=.62*sin(z)+.26*sin(7*z+d)-.12*sin(13*z+a)}, // fourier loop
+    (z,d,a)=>{const r=.72+.26*cos(8*z+d+a*.5);X=r*cos(z);Y=r*sin(z)},                                // flower ring
+    (z,d,a)=>{const q=1+sin(z)*sin(z);X=cos(z+d*.1)/q*1.05;Y=sin(z)*cos(z)/q*1.7*cos(a*.2)},         // figure eight
+    (z,d,a)=>{X=sin(7*z+d);Y=sin(6*z+.2+a*.2)},                                                      // lissajous 7:6
+    (z,d,a)=>{const c=cos(z),s=sin(z);X=c*c*c*.9+.1*cos(5*z+d);Y=s*s*s*.9+.1*sin(5*z+d)},            // soft astroid
+    (z,d,a)=>{X=.7*sin(z)+.3*sin(5*z+d+a);Y=.7*cos(z)+.3*cos(4*z+d)},                                // wobbling circle
+    (z,d,a)=>{const r=.5+.45*cos(3*z+d*.5);X=r*cos(2*z+a*.3);Y=r*sin(2*z+a*.3)}                      // looped rose
+  ];
+  const choose=(n,not)=>{const o=[...not];while(o.length<not.length+n){const k=Math.floor(Math.random()*K.length);if(!o.includes(k))o.push(k)}return o.slice(not.length)};
+  /* Three curves per scene. Every ~30 s the scene fades into the next one, in a different order each launch. */
+  const SCENE=30,FADE=7;
+  let cur=choose(3,[]),nxt=choose(3,cur),sceneAt=0,flip=Math.random()*6;
+  function scene(){
+    const e=t-sceneAt;
+    if(e>=SCENE+FADE){cur=nxt;nxt=choose(3,cur);sceneAt=t;flip=Math.random()*6;return 0}
+    if(e<SCENE)return 0;
+    const f=(e-SCENE)/FADE;return f*f*(3-2*f)
+  }
   function curve(cx,cy,size,phase,kind,n,weight){
-    const a=phase+t*.115,cosA=cos(a*.34),sinA=sin(a*.34);
+    if(weight<=0)return;
+    const fn=K[kind],a=phase+t*.115,cosA=cos(a*.34),sinA=sin(a*.34);
     const limit=.76+.23*sin(a*1.7);
     for(let j=0;j<n;j++){
-      let u=j/(n-1),d=u*.63+.4*sin(a),x,y;
+      let u=j/(n-1),d=u*.63+.4*sin(a);
       ctx.beginPath();
       for(let i=0;i<=steps;i++){
         const z=tau*(i/steps*limit+.048*t)+phase;
-        if(kind===0){x=sin(3*z+d+a*.4);y=.78*sin(2*z+.25*sin(a)+d*.23)}
-        else if(kind===1){const r=.57+.39*cos(5*z+d+a*.65);x=r*cos(z);y=r*sin(z)}
-        else{x=.72*cos(z)+.32*cos(6*z+d+a);y=.72*sin(z)-.32*sin(6*z+d+a)}
+        fn(z,d,a);
         const k=size*(.91+u*.12+.045*sin(a*2));
-        ctx.lineTo(cx+k*(x*cosA-y*sinA),cy+k*(x*sinA+y*cosA))
+        ctx.lineTo(cx+k*(X*cosA-Y*sinA),cy+k*(X*sinA+Y*cosA))
       }
       ctx.globalAlpha=weight*(j===0?1:.3+.28*sin(u*3.14));ctx.stroke()
     }
+  }
+  function drawScene(kinds,gainN,r,welcome,off){
+    if(gainN<=0)return;
+    curve(W*.98,H*.24,r,1.1+off,kinds[0],7,.116*gainN);
+    curve(W*.07,H*.84,r*1.12,2.8+off,kinds[1],8,.112*gainN);
+    curve(W*.51,H*(welcome?.32:.62),r*(welcome?.64:.78),.85+off,kinds[2],6,(welcome?.18:.048)*gainN)
   }
   function render(){
     ctx.clearRect(0,0,W,H);ctx.lineWidth=1.05;ctx.strokeStyle=ink;ctx.fillStyle=ink;
@@ -99,10 +136,9 @@
         }
       }
     }else if(root.dataset.art!=='off'){
-      const r=Math.min(W*.33,H*.4),welcome=!!q('#welcome');
-      curve(W*.98,H*.24,r,1.1,0,7,.116*gain);
-      curve(W*.07,H*.84,r*1.12,2.8,2,8,.112*gain);
-      curve(W*.51,H*(welcome?.32:.62),r*(welcome?.64:.78),.85,1,6,(welcome?.18:.048)*gain)
+      const r=Math.min(W*.33,H*.4),welcome=!!q('#welcome'),f=scene();
+      drawScene(cur,gain*(1-f),r,welcome,0);
+      drawScene(nxt,gain*f,r,welcome,flip)
     }
     ctx.globalAlpha=1;
   }
@@ -281,4 +317,21 @@
     } catch (e) { }
   }
   tick(); setInterval(tick, 2000);
+})();
+
+/* ================= startup cover: hides the first seconds of loading ================= */
+(function () {
+  const b = document.getElementById('boot');
+  if (!b) return;
+  const t0 = performance.now();
+  const ready = () => {
+    try { return S.models && S.models.length && document.querySelector('#mbtn .n').textContent !== 'loading…'; } catch (e) { return false; }
+  };
+  const iv = setInterval(() => {
+    const e = performance.now() - t0;
+    if ((ready() && e > 900) || e > 15000) {
+      clearInterval(iv);
+      requestAnimationFrame(() => requestAnimationFrame(() => { b.classList.add('off'); setTimeout(() => b.remove(), 600); }));
+    }
+  }, 150);
 })();
