@@ -6,16 +6,14 @@ Chat with AI models running on your Windows PC through Ollama.
 
 ## Download
 
-| Your computer | Download | Status |
+| System | Download | Status |
 |---|---|---|
-| Windows 10/11, 64-bit Intel or AMD (most PCs) | `EllisLM-Windows-x64-Setup.zip` | Coming soon |
-| Windows on ARM (Snapdragon laptops) | | Coming soon |
-| Windows 32-bit | | Not supported. Ollama needs 64-bit Windows |
-| Linux, 64-bit | | Coming soon |
-| Mac with Apple Silicon (M1 or newer) | | Coming soon, beta |
-| Mac with Intel | | Not planned |
-
-**Not sure which one?** On Windows, open Settings > System > About > System type. On Mac, open the Apple menu > About This Mac. On Linux, run `uname -m`.
+| Windows 64-bit | [EllisLM-Windows-x64-Setup.zip](https://github.com/steam4life123-ux/EllisLM/releases/latest/download/EllisLM-Windows-x64-Setup.zip) | Available |
+| Windows 32-bit | None | Not supported |
+| Windows ARM | | Coming soon |
+| Linux | | Coming soon |
+| Mac, Apple Silicon | | Coming soon |
+| Mac, Intel | | Coming soon |
 
 ## What it does
 
